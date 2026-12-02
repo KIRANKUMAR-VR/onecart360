@@ -28,34 +28,34 @@ export function LandingPage() {
   return (
     <main className="min-h-screen overflow-hidden bg-white text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-white/90 backdrop-blur-xl">
-        <nav aria-label="Main navigation" className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="OneCart360 home">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Home className="size-5" /></span>
-            <span className="text-lg font-bold tracking-tight">OneCart<span className="text-primary">360</span></span>
+        <nav aria-label="Main navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-8">
+          <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="OneCart360 home">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:size-10"><Home className="size-5" /></span>
+            <span className="truncate text-base font-bold tracking-tight sm:text-lg">OneCart<span className="text-primary">360</span></span>
           </Link>
           <div className="hidden items-center gap-8 md:flex">
             <a href="#for-every-home" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Who it&apos;s for</a>
             <a href="#how-it-works" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
             <a href="#why-onecart" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Why OneCart360</a>
           </div>
-          <div className="flex items-center gap-2">
-            <Link href="/auth/login"><Button variant="ghost" size="sm" className="hidden sm:inline-flex">Sign in</Button></Link>
-            <Link href="/auth/sign-up"><Button size="sm" className="font-semibold">Get started <ChevronRight className="ml-1 size-4" /></Button></Link>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Link href="/auth/login"><Button variant="outline" size="sm" className="h-9 px-3 font-semibold sm:border-transparent sm:bg-transparent sm:shadow-none">Sign in</Button></Link>
+            <Link href="/auth/sign-up"><Button size="sm" className="h-9 px-3 font-semibold sm:px-4"><span className="sm:hidden">Sign up</span><span className="hidden sm:inline">Get started</span> <ChevronRight className="ml-1 hidden size-4 sm:inline" /></Button></Link>
           </div>
         </nav>
       </header>
 
       <section className="relative isolate border-b border-emerald-950/5 bg-[radial-gradient(ellipse_at_82%_42%,rgba(184,225,195,0.42),transparent_43%),linear-gradient(120deg,#fbfdf9_0%,#fff_60%,#fffdf4_100%)]">
         <div aria-hidden="true" className="absolute -right-40 -top-40 -z-10 size-[32rem] rounded-full border border-emerald-900/[0.04]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.03fr_0.97fr] lg:gap-14 lg:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:gap-12 sm:px-8 sm:py-20 lg:grid-cols-[1.03fr_0.97fr] lg:gap-14 lg:py-24">
           <div className="max-w-2xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm">
               <Sparkles className="size-3.5" /> A calmer way to care for your home
             </div>
-            <h1 className="max-w-[650px] text-balance text-[2.8rem] font-semibold leading-[1.06] tracking-[-0.045em] sm:text-6xl lg:text-[4.2rem]">
+            <h1 className="max-w-[650px] text-balance text-[2.35rem] font-semibold leading-[1.08] min-[400px]:text-[2.8rem] tracking-[-0.045em] sm:text-6xl lg:text-[4.2rem]">
               Your Home. <span className="text-primary">Everything</span> in One Place.
             </h1>
-            <p className="mt-6 max-w-xl text-pretty text-lg leading-8 text-muted-foreground">
+            <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
               Keep track of everything you own at home — appliances, furniture, electronics, documents, warranties and maintenance — all in one simple, smart platform.
             </p>
             <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground/90">
@@ -65,6 +65,9 @@ export function LandingPage() {
               <Link href="/auth/sign-up"><Button size="lg" className="h-12 w-full px-6 text-sm font-semibold shadow-md shadow-primary/15 sm:w-auto">Create Your Home Inventory <ArrowRight className="ml-2 size-4" /></Button></Link>
               <a href="#how-it-works"><Button size="lg" variant="outline" className="h-12 w-full border-border bg-white/70 px-6 text-sm font-semibold sm:w-auto">Explore How It Works</Button></a>
             </div>
+            <p className="mt-4 text-sm text-muted-foreground sm:hidden">
+              Already have an account? <Link href="/auth/login" className="font-semibold text-primary underline-offset-4 hover:underline">Sign in</Link>
+            </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Your home, neatly organized</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Find details when you need them</span>
@@ -103,8 +106,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="for-every-home" className="scroll-mt-24 py-20 sm:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+      <section id="for-every-home" className="scroll-mt-24 py-14 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
           <div className="mx-auto mb-11 max-w-xl text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Made for real life</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Designed for Every Home</h2>
@@ -120,8 +123,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="why-onecart" className="scroll-mt-24 border-y border-border/50 bg-[#fafbf8] py-20 sm:py-24">
-        <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:gap-20">
+      <section id="why-onecart" className="scroll-mt-24 border-y border-border/50 bg-[#fafbf8] py-14 sm:py-24">
+        <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:gap-20">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">A home, less scattered</p>
             <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Everything about your home is scattered. Let&apos;s organize it.</h2>
@@ -131,15 +134,15 @@ export function LandingPage() {
             {problems.map(({ icon: Icon, copy }) => <li key={copy} className="flex items-center gap-3 rounded-xl border border-border/60 bg-white p-4 text-sm font-medium leading-5 shadow-sm"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700"><Icon className="size-4" /></span>{copy}</li>)}
           </ul>
         </div>
-        <div className="mx-auto mt-14 max-w-4xl px-5 text-center sm:px-8">
+        <div className="mx-auto mt-14 max-w-4xl px-4 text-center sm:px-8">
           <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><Home className="size-5" /></span>
           <h3 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">OneCart360 brings it all together.</h3>
           <p className="mx-auto mt-2 max-w-xl text-muted-foreground">Organize, track and manage your home from a single platform.</p>
         </div>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-24 py-20 sm:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+      <section id="how-it-works" className="scroll-mt-24 py-14 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
           <div className="mx-auto mb-11 max-w-xl text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">A simple place to start</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">How it works</h2>
@@ -154,15 +157,15 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="px-5 pb-16 sm:px-8 sm:pb-20">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[1.75rem] bg-[#173c2b] px-6 py-10 text-white sm:px-10 md:flex-row md:items-center md:py-12">
+      <section className="px-4 pb-16 sm:px-8 sm:pb-20">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[1.75rem] bg-[#173c2b] px-5 py-8 sm:py-10 text-white sm:px-10 md:flex-row md:items-center md:py-12">
           <div><p className="text-sm font-medium text-emerald-200">Make room for peace of mind</p><h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-tight sm:text-3xl">Your home essentials, finally in one place.</h2></div>
-          <Link href="/auth/sign-up"><Button size="lg" className="h-12 w-full bg-white px-6 font-semibold text-[#173c2b] hover:bg-emerald-50 sm:w-auto">Create Your Home Inventory <ArrowRight className="ml-2 size-4" /></Button></Link>
+          <Link href="/auth/sign-up" className="w-full md:w-auto"><Button size="lg" className="h-12 w-full bg-white px-6 font-semibold text-[#173c2b] hover:bg-emerald-50 sm:w-auto">Create Your Home Inventory <ArrowRight className="ml-2 size-4" /></Button></Link>
         </div>
       </section>
 
       <footer className="border-t border-border/70 py-8">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 text-sm text-muted-foreground sm:px-8 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 text-sm text-muted-foreground sm:px-8 md:flex-row md:items-center md:justify-between">
           <Link href="/" className="font-semibold text-foreground">OneCart<span className="text-primary">360</span></Link>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/privacy-policy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
