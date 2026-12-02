@@ -1,6 +1,6 @@
 'use client'
 
-import { createClient } from '@/lib/supabase/client'
+import { createImplicitClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,17 +46,21 @@ export default function ForgotPasswordPage() {
       return
     }
 
-    // Use the browser client to send the reset password email
-    const supabase = createClient()
+    // IMPLICIT flow, not PKCE: a PKCE reset link only works in the exact
+    // browser that requested it (it needs a code-verifier stored there), so it
+    // fails when the email is opened on a phone or inside the mail app.
+    // The implicit link works on any device.
+    const supabase = createImplicitClient()
     setIsLoading(true)
 
     try {
       // redirectTo tells Supabase where to send the user after clicking the email link.
-      // Supabase appends ?code=XXX to this URL (PKCE flow).
-      // We use /auth/callback?next=/auth/reset-password so the callback exchanges
-      // the code server-side and then redirects to reset-password with the session
-      // already set in cookies. This URL must be allowlisted in Supabase Auth >
-      // URL Configuration > Redirect URLs.
+      // With the implicit flow Supabase appends #access_token=...&type=recovery.
+      // /auth/callback can't see the #fragment, so it forwards to
+      // /auth/reset-password; browsers keep the fragment across that redirect
+      // and the reset page establishes the session from it. This URL must be
+      // allowlisted in Supabase Auth > URL Configuration > Redirect URLs (it
+      // already is — it's the same URL used before).
       const appOrigin =
         process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
         window.location.origin
