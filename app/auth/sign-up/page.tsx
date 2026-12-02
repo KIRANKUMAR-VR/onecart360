@@ -11,6 +11,7 @@ import Image from 'next/image'
 import { Eye, EyeOff, CheckCircle2, XCircle, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { LegalModal, type LegalModalType } from '@/components/legal-modal'
+import { safeNextPath } from '@/lib/safe-next'
 
 function getPasswordStrength(password: string): {
   score: number
@@ -94,7 +95,7 @@ export default function Page() {
     setIsLoading(true)
 
     try {
-      const redirectTo = `${window.location.origin}/auth/callback`
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNextPath('/'))}`
 
       const { data, error } = await supabase.auth.signUp({
         email,

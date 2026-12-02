@@ -1,190 +1,302 @@
 "use client"
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { useHome } from "@/contexts/home-context"
+import { displayName, normaliseUnit } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
+
+export interface NewItem {
+  name: string
+  quantity: number
+  unit: string
+  category?: string
+  productId?: string
+}
 
 interface ItemsContextType {
   items: PantryItemData[]
-  addItem: (name: string, quantity: number, unit: string, category: string) => Promise<void>
-  addItems: (items: { name: string; quantity: number; unit: string; category?: string }[]) => Promise<void>
+  categories: string[]
+  addItem: (name: string, quantity: number, unit: string, category: string, productId?: string) => Promise<void>
+  addItems: (items: NewItem[]) => Promise<void>
   updateItem: (id: string, name: string, quantity: number, unit: string, category: string) => Promise<void>
   increaseQuantity: (id: string) => Promise<void>
   decreaseQuantity: (id: string) => Promise<void>
   deleteItem: (id: string) => Promise<void>
   getItem: (id: string) => PantryItemData | undefined
   toggleStock: (id: string, inStock: boolean) => Promise<void>
+  refresh: () => Promise<void>
   isLoading: boolean
   error: string | null
 }
 
-const ItemsContext = createContext<ItemsContextType | undefined>(undefined)
+interface CategoryRow {
+  id: string
+  name: string
+  home_id: string | null
+}
 
-function transformItem(item: any): PantryItemData {
+interface ItemRow {
+  id: string
+  name: string
+  variant: string | null
+  product_id: string | null
+  category_id: string | null
+  quantity: number | string
+  unit: string
+  low_level: number | string | null
+  target_level: number | string | null
+  expiry_date: string | null
+}
+
+interface ProductRow {
+  id: string
+  name: string
+  variant: string | null
+  unit: string
+  category_id: string
+  default_low: number | string | null
+  default_target: number | string | null
+}
+
+const ItemsContext = createContext<ItemsContextType | undefined>(undefined)
+const UNCATEGORISED = "Uncategorized"
+
+function num(v: number | string | null): number | null {
+  if (v === null || v === undefined) return null
+  const n = typeof v === "number" ? v : Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+function toItem(row: ItemRow, categoryNames: Map<string, string>): PantryItemData {
+  const quantity = num(row.quantity) ?? 0
+  const lowLevel = num(row.low_level)
+  const isLow = quantity <= 0 || (lowLevel !== null && quantity <= lowLevel)
   return {
-    id: item.id,
-    name: item.name,
-    category: item.category || 'Uncategorized',
-    quantity: item.quantity,
-    unit: item.unit,
-    inStock: item.in_stock,
+    id: row.id,
+    name: displayName(row.name, row.variant),
+    baseName: row.name,
+    variant: row.variant,
+    productId: row.product_id,
+    category: (row.category_id && categoryNames.get(row.category_id)) || UNCATEGORISED,
+    quantity,
+    unit: row.unit,
+    inStock: !isLow,
+    lowLevel,
+    targetLevel: num(row.target_level),
+    expiryDate: row.expiry_date,
   }
 }
 
+const ITEM_COLUMNS = "id, name, variant, product_id, category_id, quantity, unit, low_level, target_level, expiry_date"
+
+function messageOf(err: unknown, fallback: string): string {
+  if (err && typeof err === "object" && "message" in err) {
+    const m = String((err as { message: unknown }).message)
+    if (m.includes("inventory_items_name_uq")) return "This item is already in your home. Edit it instead."
+    return m
+  }
+  return fallback
+}
+
 export function ItemsProvider({ children }: { children: ReactNode }) {
+  const { currentHome, userId } = useHome()
+  const homeId = currentHome?.id ?? null
   const [items, setItems] = useState<PantryItemData[]>([])
+  const [categoryRows, setCategoryRows] = useState<CategoryRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const homeRef = useRef<string | null>(null)
+  homeRef.current = homeId
+  // Same list as categoryRows, updated synchronously so a bulk import creates each new category once.
+  const catRef = useRef<CategoryRow[]>([])
 
-  // Wait for a confirmed Supabase session before fetching items.
-  // Using onAuthStateChange ensures cookies are set before the first API call.
-  useEffect(() => {
-    const supabase = createClient()
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session) {
-        fetchItems()
-      } else {
-        setItems([])
-        setIsLoading(false)
-      }
-    })
-    return () => subscription.unsubscribe()
-  }, [])
+  const categoryNames = new Map(categoryRows.map((c) => [c.id, c.name]))
 
-  const fetchItems = async () => {
+  const fetchAll = useCallback(async () => {
+    if (!homeId) {
+      setItems([])
+      setIsLoading(false)
+      return
+    }
     try {
       setIsLoading(true)
       setError(null)
-      const response = await fetch('/api/pantry-items', { cache: 'no-store' })
-
-      if (response.status === 401) {
-        setItems([])
-        return
-      }
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch items (${response.status})`)
-      }
-
-      const data = await response.json()
-      setItems((data || []).map(transformItem))
+      const supabase = createClient()
+      const [catRes, itemRes] = await Promise.all([
+        supabase.from("categories").select("id, name, home_id").order("sort_order"),
+        supabase
+          .from("inventory_items")
+          .select(ITEM_COLUMNS)
+          .eq("home_id", homeId)
+          .order("created_at", { ascending: false }),
+      ])
+      if (catRes.error) throw catRes.error
+      if (itemRes.error) throw itemRes.error
+      if (homeRef.current !== homeId) return // home switched meanwhile
+      const cats = (catRes.data ?? []) as CategoryRow[]
+      const names = new Map(cats.map((c) => [c.id, c.name]))
+      catRef.current = cats
+      setCategoryRows(cats)
+      setItems(((itemRes.data ?? []) as ItemRow[]).map((r) => toItem(r, names)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch items')
+      setError(messageOf(err, "Failed to load items"))
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [homeId])
 
-  const addItem = async (name: string, quantity: number, unit: string, category: string) => {
-    const response = await fetch('/api/pantry-items', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, quantity, unit, category }),
-    })
+  useEffect(() => {
+    void fetchAll()
+  }, [fetchAll])
 
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}))
-      throw new Error(err.error || 'Failed to add item')
+  // Family members change stock too: refresh when the app comes back into view.
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void fetchAll()
     }
+    document.addEventListener("visibilitychange", onFocus)
+    return () => document.removeEventListener("visibilitychange", onFocus)
+  }, [fetchAll])
 
-    const data = await response.json()
-    setItems((prev) => [transformItem(data), ...prev])
+  const requireHome = (): string => {
+    if (!homeId) throw new Error("Create or choose a home first")
+    return homeId
   }
 
-  const addItems = async (newItems: { name: string; quantity: number; unit: string; category?: string }[]) => {
-    const responses = await Promise.all(
-      newItems.map((item) =>
-        fetch('/api/pantry-items', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(item),
-        })
-      )
+  // Find a category by name (template or this home's own); create a home category if new.
+  const resolveCategory = async (name: string | undefined): Promise<string | null> => {
+    const wanted = (name ?? "").trim()
+    if (!wanted || wanted === UNCATEGORISED || wanted === "Others") return null
+    const hid = requireHome()
+    const found = catRef.current.find(
+      (c) => c.name.toLowerCase() === wanted.toLowerCase() && (c.home_id === null || c.home_id === hid),
     )
+    if (found) return found.id
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("categories")
+      .insert({ home_id: hid, name: wanted })
+      .select("id, name, home_id")
+      .single()
+    if (error || !data) return null
+    catRef.current = [...catRef.current, data as CategoryRow]
+    setCategoryRows(catRef.current)
+    return (data as CategoryRow).id
+  }
 
-    const added: PantryItemData[] = []
-    for (const response of responses) {
-      if (!response.ok) throw new Error('Failed to add item')
-      const data = await response.json()
-      added.push(transformItem(data))
+  const fetchProducts = async (ids: string[]): Promise<Map<string, ProductRow>> => {
+    const unique = Array.from(new Set(ids))
+    if (unique.length === 0) return new Map()
+    const supabase = createClient()
+    const { data } = await supabase
+      .from("products")
+      .select("id, name, variant, unit, category_id, default_low, default_target")
+      .in("id", unique)
+    return new Map(((data ?? []) as ProductRow[]).map((p) => [p.id, p]))
+  }
+
+  const buildRow = async (input: NewItem, hid: string, products: Map<string, ProductRow>) => {
+    const product = input.productId ? products.get(input.productId) ?? null : null
+    const categoryId = product ? product.category_id : await resolveCategory(input.category)
+    return {
+      home_id: hid,
+      product_id: product?.id ?? null,
+      name: product ? product.name : input.name.trim(),
+      variant: product?.variant ?? null,
+      category_id: categoryId,
+      quantity: Math.max(0, input.quantity),
+      unit: normaliseUnit(product ? product.unit : input.unit),
+      low_level: product ? num(product.default_low) : null,
+      target_level: product ? num(product.default_target) : null,
+      created_by: userId,
+      updated_by: userId,
     }
+  }
 
-    setItems((prev) => [...added, ...prev])
+  const addItem = async (name: string, quantity: number, unit: string, category: string, productId?: string) => {
+    const hid = requireHome()
+    const products = await fetchProducts(productId ? [productId] : [])
+    const row = await buildRow({ name, quantity, unit, category, productId }, hid, products)
+    const supabase = createClient()
+    const { data, error } = await supabase.from("inventory_items").insert(row).select(ITEM_COLUMNS).single()
+    if (error || !data) throw new Error(messageOf(error, "Failed to add item"))
+    setItems((prev) => [toItem(data as ItemRow, categoryNames), ...prev])
+  }
+
+  const addItems = async (newItems: NewItem[]) => {
+    const hid = requireHome()
+    if (newItems.length === 0) return
+    const products = await fetchProducts(newItems.flatMap((it) => (it.productId ? [it.productId] : [])))
+    const rows = []
+    for (const it of newItems) rows.push(await buildRow(it, hid, products))
+    const supabase = createClient()
+    const { error } = await supabase.from("inventory_items").insert(rows)
+    if (error) throw new Error(messageOf(error, "Failed to add items"))
+    await fetchAll()
   }
 
   const updateItem = async (id: string, name: string, quantity: number, unit: string, category: string) => {
-    const response = await fetch(`/api/pantry-items/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, quantity, unit, category }),
-    })
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}))
-      throw new Error(err.error || 'Failed to update item')
+    const current = items.find((i) => i.id === id)
+    if (!current) throw new Error("Item not found")
+    const supabase = createClient()
+    const changes: Record<string, unknown> = { unit: normaliseUnit(unit), updated_by: userId }
+    if (name.trim() !== current.name) {
+      // Renamed by hand: keep the new name as typed, without a product variant.
+      changes.name = name.trim()
+      changes.variant = null
     }
-
-    const data = await response.json()
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, name: data.name, category: data.category, quantity: data.quantity, unit: data.unit }
-          : item
-      )
-    )
+    if (category !== current.category) changes.category_id = await resolveCategory(category)
+    const { error } = await supabase.from("inventory_items").update(changes).eq("id", id)
+    if (error) throw new Error(messageOf(error, "Failed to update item"))
+    if (quantity !== current.quantity) {
+      const { error: qErr } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: quantity })
+      if (qErr) throw new Error(messageOf(qErr, "Failed to update quantity"))
+    }
+    await fetchAll()
   }
 
-  const increaseQuantity = async (id: string) => {
-    const item = items.find((i) => i.id === id)
-    if (!item) return
-    await updateItem(id, item.name, item.quantity + 1, item.unit, item.category)
+  const adjust = async (id: string, delta: number) => {
+    const supabase = createClient()
+    const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: id, p_delta: delta })
+    if (error) throw new Error(messageOf(error, "Failed to change quantity"))
+    await fetchAll()
   }
 
-  const decreaseQuantity = async (id: string) => {
-    const item = items.find((i) => i.id === id)
-    if (!item || item.quantity <= 0) return
-    await updateItem(id, item.name, item.quantity - 1, item.unit, item.category)
-  }
+  const increaseQuantity = (id: string) => adjust(id, 1)
+  const decreaseQuantity = (id: string) => adjust(id, -1)
 
   const deleteItem = async (id: string) => {
-    const response = await fetch(`/api/pantry-items/${id}`, { method: 'DELETE' })
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}))
-      throw new Error(err.error || 'Failed to delete item')
-    }
-
+    const supabase = createClient()
+    const { error } = await supabase.from("inventory_items").delete().eq("id", id)
+    if (error) throw new Error(messageOf(error, "Failed to delete item"))
     setItems((prev) => prev.filter((item) => item.id !== id))
   }
 
   const getItem = (id: string) => items.find((item) => item.id === id)
 
-  // toggleStock sends in_stock directly — does NOT look up the item in state
-  // to avoid stale-closure issues where items[] might be empty at call time
+  // Marking out of stock sets the quantity to 0; back in stock refills to the target level.
   const toggleStock = async (id: string, inStock: boolean): Promise<void> => {
-    const response = await fetch(`/api/pantry-items/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ in_stock: inStock }),
-    })
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}))
-      throw new Error(err.error || 'Failed to update stock status')
-    }
-
-    const data = await response.json()
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === id ? { ...i, inStock: data.in_stock } : i
-      )
-    )
+    const current = items.find((i) => i.id === id)
+    if (!current) return
+    const quantity = inStock
+      ? current.targetLevel ?? Math.max(1, (current.lowLevel ?? 0) + 1)
+      : 0
+    const supabase = createClient()
+    const { error } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: quantity })
+    if (error) throw new Error(messageOf(error, "Failed to update stock status"))
+    await fetchAll()
   }
+
+  const categories = Array.from(
+    new Set(categoryRows.filter((c) => c.home_id === null || c.home_id === homeId).map((c) => c.name)),
+  )
 
   return (
     <ItemsContext.Provider
       value={{
         items,
+        categories,
         addItem,
         addItems,
         updateItem,
@@ -193,6 +305,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
         deleteItem,
         getItem,
         toggleStock,
+        refresh: fetchAll,
         isLoading,
         error,
       }}

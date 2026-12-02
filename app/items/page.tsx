@@ -2,12 +2,10 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Package, Camera, Pencil } from "lucide-react"
+import { ArrowLeft, Package, Pencil } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { AddItemForm } from "@/components/add-item-form"
 import { ImportItems } from "@/components/import-items"
-import { CameraScan } from "@/components/camera-scan"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -19,20 +17,19 @@ import { EditQuantityDialog } from "@/components/edit-quantity-dialog"
 
 export default function ItemsPage() {
   const { items, addItem, addItems, updateItem, deleteItem, isLoading, error } = useItems()
-  const isMobile = useIsMobile()
   const [editingItem, setEditingItem] = useState<PantryItemData | null>(null)
   const [editModalItem, setEditModalItem] = useState<PantryItemData | null>(null)
   const [isUpdatingQty, setIsUpdatingQty] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
-  const handleAddOrUpdate = async (name: string, quantity: number, unit: string, category: string) => {
+  const handleAddOrUpdate = async (name: string, quantity: number, unit: string, category: string, productId?: string) => {
     try {
       setApiError(null)
       if (editingItem) {
         await updateItem(editingItem.id, name, quantity, unit, category)
         setEditingItem(null)
       } else {
-        await addItem(name, quantity, unit, category)
+        await addItem(name, quantity, unit, category, productId)
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'An error occurred'
@@ -122,15 +119,9 @@ export default function ItemsPage() {
               />
             ) : (
               <Tabs defaultValue="single" className="w-full">
-                <TabsList className={`grid w-full mb-4 ${isMobile ? "grid-cols-3" : "grid-cols-2"}`}>
+                <TabsList className="grid w-full mb-4 grid-cols-2">
                   <TabsTrigger value="single">Add Single</TabsTrigger>
                   <TabsTrigger value="import">Import</TabsTrigger>
-                  {isMobile && (
-                    <TabsTrigger value="scan" className="flex items-center gap-1">
-                      <Camera className="h-3 w-3" />
-                      Scan
-                    </TabsTrigger>
-                  )}
                 </TabsList>
                 <TabsContent value="single">
                   <AddItemForm
@@ -142,22 +133,6 @@ export default function ItemsPage() {
                 <TabsContent value="import">
                   <ImportItems onImport={addItems} />
                 </TabsContent>
-                {isMobile && (
-                  <TabsContent value="scan">
-                    <div className="flex flex-col items-center gap-4 py-6">
-                      <div className="flex flex-col items-center text-center gap-2">
-                        <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                          <Camera className="h-6 w-6 text-primary" />
-                        </div>
-                        <h3 className="font-medium">Scan Your List</h3>
-                        <p className="text-sm text-muted-foreground max-w-xs">
-                          Take a photo of your shopping list, notepad, or receipt to quickly add items.
-                        </p>
-                      </div>
-                      <CameraScan onImport={addItems} />
-                    </div>
-                  </TabsContent>
-                )}
               </Tabs>
             )}
           </CardContent>

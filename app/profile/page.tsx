@@ -108,7 +108,17 @@ export default function ProfilePage() {
       })
 
       if (error) throw error
-      
+
+      // Keep the profile row (used for family members and invites) in step.
+      const { data: { user: authUser } } = await supabase.auth.getUser()
+      if (authUser) {
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ full_name: name || null, mobile: phone || null })
+          .eq('id', authUser.id)
+        if (profileError) throw profileError
+      }
+
       setSuccess('Profile updated successfully!')
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {

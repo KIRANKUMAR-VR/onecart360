@@ -13,35 +13,11 @@ import {
 } from "@/components/ui/select"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import type { PantryItemData } from "./pantry-item"
-
-const CATEGORIES = [
-  "Fruits & Vegetables",
-  "Staples & Grains",
-  "Pulses & Lentils",
-  "Oils & Spices",
-  "Dairy & Bakery",
-  "Snacks & Packaged Food",
-  "Household Essentials",
-  "Personal Care",
-  "Beverages",
-  "Others",
-]
-
-const UNITS = [
-  { value: "kg", label: "kg" },
-  { value: "g", label: "g" },
-  { value: "liters", label: "liters" },
-  { value: "ml", label: "ml" },
-  { value: "packets", label: "packets" },
-  { value: "bottles", label: "bottles" },
-  { value: "cans", label: "cans" },
-  { value: "boxes", label: "boxes" },
-  { value: "pcs", label: "pcs" },
-  { value: "dozen", label: "dozen" },
-]
+import { UNITS } from "@/lib/catalogue"
+import { useItems } from "@/contexts/items-context"
 
 interface CatalogItem {
-  id: number
+  id: string
   category: string
   item_name: string
   quantity: number
@@ -49,7 +25,7 @@ interface CatalogItem {
 }
 
 interface AddItemFormProps {
-  onAdd: (name: string, quantity: number, unit: string, category: string) => Promise<void>
+  onAdd: (name: string, quantity: number, unit: string, category: string, productId?: string) => Promise<void>
   editingItem?: PantryItemData | null
   onCancel?: () => void
 }
@@ -80,6 +56,9 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
   const [quantity, setQuantity] = useState("")
   const [unit, setUnit] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [productId, setProductId] = useState<string | undefined>(undefined)
+  const { categories: knownCategories } = useItems()
+  const categoryOptions = Array.from(new Set([...knownCategories, "Uncategorized"]))
 
   const [suggestions, setSuggestions] = useState<CatalogItem[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -132,6 +111,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
 
   const handleNameChange = (value: string) => {
     setName(value)
+    setProductId(undefined) // typed by hand: no longer the picked product
 
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
@@ -168,6 +148,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
   }
 
   const handleSelectSuggestion = (item: CatalogItem) => {
+    setProductId(item.id)
     setName(item.item_name)
     setCategory(item.category)
     setQuantity(String(item.quantity))
@@ -210,7 +191,8 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
 
     try {
       setIsLoading(true)
-      await onAdd(name.trim(), qty, unit, category)
+      await onAdd(name.trim(), qty, unit, category, productId)
+      setProductId(undefined)
       setName("")
       setCategory("")
       setQuantity("")
@@ -253,6 +235,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   onClick={() => {
                     setName("")
+                    setProductId(undefined)
                     setSuggestions([])
                     setShowSuggestions(false)
                     inputRef.current?.focus()
@@ -309,7 +292,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
                               </span>
                             </div>
                             <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                              {item.quantity} {item.unit}
+                              {item.unit}
                             </span>
                           </button>
                         </li>
@@ -328,7 +311,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
               <SelectContent>
-                {CATEGORIES.map((cat) => (
+                {categoryOptions.map((cat) => (
                   <SelectItem key={cat} value={cat}>
                     {cat}
                   </SelectItem>

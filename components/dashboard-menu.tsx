@@ -1,6 +1,7 @@
 'use client'
 
-import { Menu, LogOut, Info, Mail, User } from 'lucide-react'
+import { Menu, LogOut, Info, Mail, User, Users, Home, ShieldCheck } from 'lucide-react'
+import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import {
 export function DashboardMenu() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const { isAdmin } = useHome()
 
   const handleLogout = async () => {
     const supabase = createClient()
@@ -43,6 +45,35 @@ export function DashboardMenu() {
         </SheetHeader>
         
         <div className="flex flex-col gap-3">
+          <Link
+            href="/family"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Users className="h-5 w-5 text-primary" />
+            <span className="font-medium">Family members</span>
+          </Link>
+
+          <Link
+            href="/homes/new"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Home className="h-5 w-5 text-primary" />
+            <span className="font-medium">Create another home</span>
+          </Link>
+
+          {isAdmin && (
+            <Link
+              href="/admin"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+            >
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              <span className="font-medium">Admin</span>
+            </Link>
+          )}
+
           <Link
             href="/profile"
             onClick={() => setOpen(false)}
