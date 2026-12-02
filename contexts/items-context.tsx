@@ -7,7 +7,7 @@ import type { PantryItemData } from "@/components/pantry-item"
 interface ItemsContextType {
   items: PantryItemData[]
   addItem: (name: string, quantity: number, unit: string, category: string) => Promise<void>
-  addItems: (items: { name: string; quantity: number; unit: string; category: string }[]) => Promise<void>
+  addItems: (items: { name: string; quantity: number; unit: string; category?: string }[]) => Promise<void>
   updateItem: (id: string, name: string, quantity: number, unit: string, category: string) => Promise<void>
   increaseQuantity: (id: string) => Promise<void>
   decreaseQuantity: (id: string) => Promise<void>
@@ -91,7 +91,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     setItems((prev) => [transformItem(data), ...prev])
   }
 
-  const addItems = async (newItems: { name: string; quantity: number; unit: string; category: string }[]) => {
+  const addItems = async (newItems: { name: string; quantity: number; unit: string; category?: string }[]) => {
     const responses = await Promise.all(
       newItems.map((item) =>
         fetch('/api/pantry-items', {
