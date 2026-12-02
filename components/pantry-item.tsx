@@ -8,14 +8,23 @@ import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { EditQuantityDialog } from "@/components/edit-quantity-dialog"
 import { cn } from "@/lib/utils"
+import { formatQuantity } from "@/lib/catalogue"
 
 export interface PantryItemData {
   id: string
+  /** Display name, including the variant: "Rice · Sona Masoori" */
   name: string
   category: string
   quantity: number
   unit: string
+  /** False when the quantity is 0 or at/below the low level */
   inStock: boolean
+  baseName?: string
+  variant?: string | null
+  productId?: string | null
+  lowLevel?: number | null
+  targetLevel?: number | null
+  expiryDate?: string | null
 }
 
 interface PantryItemProps {
@@ -113,7 +122,7 @@ export function PantryItem({ item, onIncrease, onDecrease, onDelete, onEdit, onU
             <div className="flex items-center justify-between gap-3">
               <div className="flex-1">
                 <p className="text-sm font-medium text-foreground">
-                  {item.quantity} {item.unit}
+                  {formatQuantity(item.quantity)} {item.unit}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">Quantity</p>
               </div>

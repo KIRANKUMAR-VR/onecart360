@@ -9,7 +9,9 @@ import {
 } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { CameraScan } from "@/components/camera-scan"
+import { HomeSwitcher } from "@/components/home-switcher"
+import { useHome } from "@/contexts/home-context"
+import { formatQuantity } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
 import { EditQuantityDialog } from "@/components/edit-quantity-dialog"
 import { Button } from "@/components/ui/button"
@@ -76,7 +78,7 @@ function DashboardItemCard({
           )}
         </div>
         <p className="text-xs text-muted-foreground mt-0.5">
-          {item.quantity} {item.unit} &middot; {item.category}
+          {formatQuantity(item.quantity)} {item.unit} &middot; {item.category}
         </p>
       </button>
 
@@ -115,7 +117,8 @@ function SkeletonCard() {
 }
 
 export default function Dashboard() {
-  const { items, toggleStock, addItems, updateItem, isLoading, error } = useItems()
+  const { items, toggleStock, updateItem, isLoading, error } = useItems()
+  const { homes, isLoading: homesLoading } = useHome()
   const isMobile = useIsMobile()
   const [stockInOpen, setStockInOpen] = useState(true)
   const [stockOutOpen, setStockOutOpen] = useState(true)
@@ -160,6 +163,10 @@ export default function Dashboard() {
     { label: "Out of Stock", value: "out-of-stock" },
   ]
 
+  if (!homesLoading && homes.length === 0) {
+    return <NoHomeYet />
+  }
+
   return (
     <main className="min-h-screen pb-24">
       {/* ── Header ── */}
@@ -179,8 +186,8 @@ export default function Dashboard() {
                 <p className="text-xs text-muted-foreground font-medium leading-none mb-0.5">
                   {getGreeting()} 👋
                 </p>
-                <h1 className="text-lg font-bold text-foreground leading-tight truncate">
-                  OneCart360
+                <h1 className="min-w-0">
+                  <HomeSwitcher />
                 </h1>
               </div>
             </div>
@@ -201,7 +208,6 @@ export default function Dashboard() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0">
-              {isMobile && <CameraScan onImport={addItems} />}
               <Button asChild size="sm" className="h-8 px-3 text-xs font-semibold">
                 <Link href="/items">
                   <Plus className="h-3.5 w-3.5 mr-1" />
@@ -412,6 +418,29 @@ export default function Dashboard() {
         onSave={handleSaveQuantity}
         isLoading={isUpdating}
       />
+    </main>
+  )
+}
+
+function NoHomeYet() {
+  return (
+    <main className="min-h-screen flex items-center justify-center px-4">
+      <div className="max-w-sm w-full text-center flex flex-col items-center gap-4">
+        <Image src="/logo.png" alt="OneCart360" width={64} height={64} className="h-16 w-16" />
+        <h1 className="text-2xl font-bold">Set up your home</h1>
+        <p className="text-sm text-muted-foreground">
+          Create a home to start tracking what you have. You can invite your family once it is set up.
+        </p>
+        <Button asChild className="w-full">
+          <Link href="/homes/new">
+            <Plus className="h-4 w-4 mr-2" />
+            Create a home
+          </Link>
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          Invited by family? Open the invite link they sent you to join their home.
+        </p>
+      </div>
     </main>
   )
 }

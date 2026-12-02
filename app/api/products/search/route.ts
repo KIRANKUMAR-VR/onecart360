@@ -1,37 +1,61 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+import { displayName } from "@/lib/catalogue"
 
+interface ProductRow {
+  id: string
+  name: string
+  variant: string | null
+  unit: string
+  default_low: number | null
+  default_target: number | null
+  categories: { name: string } | { name: string }[] | null
+}
+
+// Type-ahead over the master product list. Matches name, variant and local names
+// (keywords such as "kandi pappu" for Toor Dal).
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url)
-    const query = searchParams.get("query")?.trim()
-
-    if (!query || query.length < 2) {
+    const query = new URL(request.url).searchParams.get("query")?.trim() ?? ""
+    if (query.length < 2 || query.length > 50) {
       return NextResponse.json([])
     }
 
-    // product_catalog is a public reference table — use anon client, no session needed
+    // Active products are public reference data, so the anonymous client is enough.
     const supabase = createSupabaseClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     )
 
+    // Escape characters PostgREST treats specially inside or() filters.
+    const term = query.replace(/[%,()*]/g, " ").trim()
+    const pattern = `%${term}%`
     const { data, error } = await supabase
-      .from("product_catalog")
-      .select("id, category, item_name, quantity, unit")
+      .from("products")
+      .select("id, name, variant, unit, default_low, default_target, categories(name)")
       .eq("is_active", true)
-      .ilike("item_name", `%${query}%`)
-      .order("item_name", { ascending: true })
-      .limit(10)
+      .or(`name.ilike.${pattern},variant.ilike.${pattern},keywords.ilike.${pattern}`)
+      .order("name", { ascending: true })
+      .limit(12)
 
     if (error) {
-      console.error("[v0] product catalog search error:", error.message)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("[products/search]", error.message)
+      return NextResponse.json({ error: "Search failed" }, { status: 500 })
     }
 
-    return NextResponse.json(data || [])
+    const results = ((data ?? []) as ProductRow[]).map((p) => {
+      const cat = Array.isArray(p.categories) ? p.categories[0] : p.categories
+      return {
+        id: p.id,
+        item_name: displayName(p.name, p.variant),
+        category: cat?.name ?? "Uncategorized",
+        unit: p.unit,
+        quantity: p.default_target ?? 1,
+      }
+    })
+    return NextResponse.json(results)
   } catch (err) {
-    console.error("[v0] product catalog search exception:", err)
+    console.error("[products/search]", err)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
