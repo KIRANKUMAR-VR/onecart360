@@ -6,6 +6,7 @@ import {
   ArrowLeft, Check, Copy, MessageCircle, Minus, Plus, Repeat, Search, ShoppingCart, TriangleAlert, X,
 } from "lucide-react"
 import { useItems, type CartLine } from "@/contexts/items-context"
+import { createClient } from "@/lib/supabase/client"
 import { useHome } from "@/contexts/home-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
-import { UNITS, formatQuantity, stepFor } from "@/lib/catalogue"
+import { UNITS, displayName, formatQuantity, stepFor } from "@/lib/catalogue"
 import { cn } from "@/lib/utils"
 
 const SOURCE: Record<CartLine["source"], { label: string; className: string; icon: typeof Repeat }> = {
@@ -364,6 +365,221 @@ function BuyDialog({
   )
 }
 
+
+// ── Browse and add (home items + the master grocery list) ─────────────────
+interface CatalogueProduct {
+  id: string
+  name: string
+  unit: string
+  category: string
+}
+
+// The grocery list rarely changes: load it once per visit.
+let catalogueCache: Promise<CatalogueProduct[]> | null = null
+
+function loadCatalogue(): Promise<CatalogueProduct[]> {
+  if (!catalogueCache) {
+    catalogueCache = (async () => {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("products")
+        .select("id, name, variant, unit, categories(name, sort_order)")
+        .eq("is_active", true)
+        .order("name")
+      if (error) {
+        catalogueCache = null
+        throw error
+      }
+      type Row = {
+        id: string
+        name: string
+        variant: string | null
+        unit: string
+        categories: { name: string; sort_order: number | null } | { name: string; sort_order: number | null }[] | null
+      }
+      const rows = (data ?? []) as Row[]
+      const withOrder = rows.map((r) => {
+        const cat = Array.isArray(r.categories) ? r.categories[0] : r.categories
+        return {
+          id: r.id,
+          name: displayName(r.name, r.variant),
+          unit: r.unit,
+          category: cat?.name ?? "Others",
+          order: cat?.sort_order ?? 999,
+        }
+      })
+      withOrder.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+      return withOrder.map((p) => ({ id: p.id, name: p.name, unit: p.unit, category: p.category }))
+    })()
+  }
+  return catalogueCache
+}
+
+/** A sensible amount to buy of something not yet at home. */
+function defaultBuy(unit: string): number {
+  if (unit === "g" || unit === "ml") return 500
+  return 1
+}
+
+function QuickAdd() {
+  const { items, cart, cartByItem, addToCart } = useItems()
+  const cartProducts = useMemo(() => new Set(cart.flatMap((l) => (l.productId ? [l.productId] : []))), [cart])
+  const [tab, setTab] = useState<"home" | "list">(items.length > 0 ? "home" : "list")
+  const [catalogue, setCatalogue] = useState<CatalogueProduct[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (tab !== "list" || catalogue) return
+    loadCatalogue()
+      .then((list) => {
+        setCatalogue(list)
+        setCategory((c) => c ?? list[0]?.category ?? null)
+      })
+      .catch(() => setLoadError("Could not load the grocery list. Please try again."))
+  }, [tab, catalogue])
+
+  // Low items first, then the rest, A–Z.
+  const homeItems = useMemo(
+    () => [...items].sort((a, b) => Number(a.inStock) - Number(b.inStock) || a.name.localeCompare(b.name)),
+    [items],
+  )
+  const homeByProduct = useMemo(
+    () => new Map(items.flatMap((i) => (i.productId ? [[i.productId, i] as const] : []))),
+    [items],
+  )
+  const categories = useMemo(
+    () => (catalogue ? Array.from(new Set(catalogue.map((p) => p.category))) : []),
+    [catalogue],
+  )
+  const products = catalogue?.filter((p) => p.category === category) ?? []
+
+  const add = async (key: string, fn: () => Promise<void>) => {
+    try {
+      setBusyId(key)
+      await fn()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Could not add to cart")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const AddButton = ({ inCart, busy, onClick, label }: { inCart: boolean; busy: boolean; onClick: () => void; label: string }) =>
+    inCart ? (
+      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2.5 text-xs font-semibold text-primary">
+        <Check className="h-3.5 w-3.5" /> In cart
+      </span>
+    ) : (
+      <Button variant="outline" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={onClick} disabled={busy} aria-label={label}>
+        <Plus className="mr-1 h-3.5 w-3.5" /> Add
+      </Button>
+    )
+
+  return (
+    <section className="rounded-2xl border border-border/70 bg-card shadow-sm">
+      <div className="flex items-center justify-between gap-2 px-3 pt-3">
+        <h2 className="text-sm font-semibold">Browse and add</h2>
+        <div className="flex rounded-lg bg-muted p-0.5 text-xs font-semibold">
+          {([["home", "At home"], ["list", "Grocery list"]] as const).map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setTab(value)}
+              className={cn("rounded-md px-2.5 py-1.5 transition-colors", tab === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === "home" ? (
+        homeItems.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Use the grocery list instead.</p>
+        ) : (
+          <ul className="mt-2 max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
+            {homeItems.map((i) => {
+              const need = i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit)
+              return (
+                <li key={i.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{i.name}</p>
+                    <p className={cn("text-xs", i.inStock ? "text-muted-foreground" : "font-medium text-yellow-700")}>
+                      {formatQuantity(i.quantity)} {i.unit} left{!i.inStock ? " · running low" : ""}
+                    </p>
+                  </div>
+                  <AddButton
+                    inCart={cartByItem.has(i.id)}
+                    busy={busyId === i.id}
+                    label={`Add ${formatQuantity(need)} ${i.unit} of ${i.name} to cart`}
+                    onClick={() => add(i.id, () => addToCart({ itemId: i.id, quantity: need }))}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        )
+      ) : loadError ? (
+        <p className="px-3 py-6 text-center text-sm text-destructive">{loadError}</p>
+      ) : !catalogue ? (
+        <div className="flex flex-col gap-2 p-3">
+          {[1, 2, 3, 4].map((k) => <div key={k} className="h-10 animate-pulse rounded-lg bg-muted" />)}
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 flex gap-1.5 overflow-x-auto px-3 pb-1">
+            {categories.map((c) => (
+              <button
+                key={c}
+                onClick={() => setCategory(c)}
+                className={cn(
+                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  c === category ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground",
+                )}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <ul className="mt-1 max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
+            {products.map((p) => {
+              const atHome = homeByProduct.get(p.id)
+              const inCart = atHome ? cartByItem.has(atHome.id) : cartProducts.has(p.id)
+              const qty = atHome
+                ? atHome.targetLevel != null && atHome.targetLevel > atHome.quantity ? round(atHome.targetLevel - atHome.quantity) : stepFor(atHome.unit)
+                : defaultBuy(p.unit)
+              return (
+                <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {atHome ? `${formatQuantity(atHome.quantity)} ${atHome.unit} at home` : `Adds ${formatQuantity(qty)} ${p.unit}`}
+                    </p>
+                  </div>
+                  <AddButton
+                    inCart={inCart}
+                    busy={busyId === p.id}
+                    label={`Add ${p.name} to cart`}
+                    onClick={() =>
+                      add(p.id, () =>
+                        atHome ? addToCart({ itemId: atHome.id, quantity: qty }) : addToCart({ productId: p.id, quantity: qty }),
+                      )
+                    }
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+      <p className="border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
+        Change the amount in the cart with − and + after adding.
+      </p>
+    </section>
+  )
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────
 export default function CartPage() {
   const { cart, isLoading, error } = useItems()
@@ -448,14 +664,16 @@ export default function CartPage() {
             {[1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}
           </div>
         ) : cart.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-14 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
-              <ShoppingCart className="h-8 w-8 text-primary/60" />
+          <div className="flex items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+              <ShoppingCart className="h-5 w-5 text-primary/70" />
             </div>
-            <p className="font-semibold">Your cart is empty</p>
-            <p className="max-w-xs text-sm text-muted-foreground">
-              Items that run low and your regular items are added here automatically. You can also add things yourself above.
-            </p>
+            <div>
+              <p className="text-sm font-semibold">Your cart is empty</p>
+              <p className="text-xs text-muted-foreground">
+                Items that run low and your regular items appear here automatically. Or add things from the list below.
+              </p>
+            </div>
           </div>
         ) : (
           <>
@@ -478,6 +696,8 @@ export default function CartPage() {
             </p>
           </>
         )}
+
+        {!(isLoading && cart.length === 0) && <QuickAdd />}
       </div>
 
       {cart.length > 0 && (
