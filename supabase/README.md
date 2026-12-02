@@ -13,6 +13,7 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261202100500_hardening.sql` | Signed-out visitors can read only active products and a shared cart by token; extra indexes |
 | `20261202110000_members_and_admin.sql` | Invite links, leaving a home, ownership transfer, admin report of popular free-text items |
 | `20261202110100_rejoin_after_removal.sql` | A removed member can be invited and join again |
+| `20261202110200_public_template_categories.sql` | Template category names readable without login (for product search) |
 
 The rules follow "OneCart360 — Product Requirements & Design (v1)".
 The old `onecart360` project (us-east-1) still serves the live site until the switchover in Phase 2.

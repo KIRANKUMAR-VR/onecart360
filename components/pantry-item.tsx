@@ -12,7 +12,7 @@ import { formatQuantity } from "@/lib/catalogue"
 
 export interface PantryItemData {
   id: string
-  /** Display name, including the variant: "Rice (Sona Masoori)" */
+  /** Display name, including the variant: "Rice · Sona Masoori" */
   name: string
   category: string
   quantity: number

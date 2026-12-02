@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+import { displayName } from "@/lib/catalogue"
 
 interface ProductRow {
   id: string
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
       const cat = Array.isArray(p.categories) ? p.categories[0] : p.categories
       return {
         id: p.id,
-        item_name: p.variant ? `${p.name} (${p.variant})` : p.name,
+        item_name: displayName(p.name, p.variant),
         category: cat?.name ?? "Uncategorized",
         unit: p.unit,
         quantity: p.default_target ?? 1,

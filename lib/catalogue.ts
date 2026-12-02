@@ -37,5 +37,5 @@ export function formatQuantity(quantity: number): string {
 }
 
 export function displayName(name: string, variant: string | null | undefined): string {
-  return variant ? `${name} (${variant})` : name
+  return variant ? `${name} · ${variant}` : name
 }
