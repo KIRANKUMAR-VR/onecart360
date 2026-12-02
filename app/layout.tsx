@@ -10,8 +10,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'OneCart360 - Smart Home Inventory Management',
-  description: 'Manage, track, and organize your household essentials in one place. Never run out of supplies again.',
+  title: 'OneCart360 - Shared grocery & kitchen stock list for your family',
+  description: 'Track groceries and kitchen stock together with your family. See what is running low, invite family on WhatsApp and never run out of essentials again.',
   icons: {
     icon: [
       { url: '/icon-32.png', sizes: '32x32', type: 'image/png' },
