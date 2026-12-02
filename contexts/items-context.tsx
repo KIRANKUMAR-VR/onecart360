@@ -14,8 +14,56 @@ export interface NewItem {
   productId?: string
 }
 
+export interface CartLine {
+  id: string
+  itemId: string | null
+  productId: string | null
+  /** Display name (the stock item's name when linked to one) */
+  name: string
+  quantity: number
+  unit: string
+  source: "low_stock" | "recurring" | "manual"
+  editedByHand: boolean
+  createdAt: string
+}
+
+export interface RecurringRule {
+  id: string
+  itemId: string
+  frequency: "daily" | "weekly" | "monthly" | "every_n_days"
+  everyNDays: number | null
+  quantity: number
+  nextRun: string
+  pausedUntil: string | null
+}
+
+export interface ItemSettings {
+  lowLevel: number | null
+  targetLevel: number | null
+  expiryDate: string | null
+}
+
+export interface RecurringInput {
+  frequency: RecurringRule["frequency"]
+  everyNDays: number | null
+  quantity: number
+  nextRun: string
+  pausedUntil: string | null
+}
+
 interface ItemsContextType {
   items: PantryItemData[]
+  cart: CartLine[]
+  cartByItem: Map<string, CartLine>
+  recurringByItem: Map<string, RecurringRule>
+  adjustQuantity: (id: string, delta: number) => Promise<void>
+  setQuantity: (id: string, quantity: number) => Promise<void>
+  saveItemSettings: (id: string, settings: ItemSettings) => Promise<void>
+  saveRecurring: (itemId: string, input: RecurringInput | null) => Promise<void>
+  addToCart: (input: { quantity: number; itemId?: string; productId?: string; name?: string; unit?: string }) => Promise<void>
+  updateCartQuantity: (lineId: string, quantity: number) => Promise<void>
+  removeFromCart: (lineId: string) => Promise<void>
+  buyCartItems: (lines: { cartItemId: string; quantity: number }[], total: number | null) => Promise<void>
   categories: string[]
   addItem: (name: string, quantity: number, unit: string, category: string, productId?: string) => Promise<void>
   addItems: (items: NewItem[]) => Promise<void>
@@ -47,6 +95,29 @@ interface ItemRow {
   low_level: number | string | null
   target_level: number | string | null
   expiry_date: string | null
+  stocked_at: string | null
+}
+
+interface CartRow {
+  id: string
+  item_id: string | null
+  product_id: string | null
+  name: string
+  quantity: number | string
+  unit: string
+  source: CartLine["source"]
+  edited_by_hand: boolean
+  created_at: string
+}
+
+interface RecurringRow {
+  id: string
+  item_id: string
+  frequency: RecurringRule["frequency"]
+  every_n_days: number | null
+  quantity: number | string
+  next_run: string
+  paused_until: string | null
 }
 
 interface ProductRow {
@@ -85,10 +156,13 @@ function toItem(row: ItemRow, categoryNames: Map<string, string>): PantryItemDat
     lowLevel,
     targetLevel: num(row.target_level),
     expiryDate: row.expiry_date,
+    stockedAt: row.stocked_at,
   }
 }
 
-const ITEM_COLUMNS = "id, name, variant, product_id, category_id, quantity, unit, low_level, target_level, expiry_date"
+const ITEM_COLUMNS = "id, name, variant, product_id, category_id, quantity, unit, low_level, target_level, expiry_date, stocked_at"
+const CART_COLUMNS = "id, item_id, product_id, name, quantity, unit, source, edited_by_hand, created_at"
+const RECURRING_COLUMNS = "id, item_id, frequency, every_n_days, quantity, next_run, paused_until"
 
 function messageOf(err: unknown, fallback: string): string {
   if (err && typeof err === "object" && "message" in err) {
@@ -103,6 +177,8 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   const { currentHome, userId } = useHome()
   const homeId = currentHome?.id ?? null
   const [items, setItems] = useState<PantryItemData[]>([])
+  const [cartRows, setCartRows] = useState<CartRow[]>([])
+  const [recurringRows, setRecurringRows] = useState<RecurringRow[]>([])
   const [categoryRows, setCategoryRows] = useState<CategoryRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -116,6 +192,8 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   const fetchAll = useCallback(async () => {
     if (!homeId) {
       setItems([])
+      setCartRows([])
+      setRecurringRows([])
       setIsLoading(false)
       return
     }
@@ -123,22 +201,31 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       setIsLoading(true)
       setError(null)
       const supabase = createClient()
-      const [catRes, itemRes] = await Promise.all([
+      const [catRes, itemRes, cartRes, recRes] = await Promise.all([
         supabase.from("categories").select("id, name, home_id").order("sort_order"),
         supabase
           .from("inventory_items")
           .select(ITEM_COLUMNS)
           .eq("home_id", homeId)
           .order("created_at", { ascending: false }),
+        supabase.from("cart_items").select(CART_COLUMNS).eq("home_id", homeId).order("created_at"),
+        supabase
+          .from("recurring_rules")
+          .select(`${RECURRING_COLUMNS}, inventory_items!inner(home_id)`)
+          .eq("inventory_items.home_id", homeId),
       ])
       if (catRes.error) throw catRes.error
       if (itemRes.error) throw itemRes.error
+      if (cartRes.error) throw cartRes.error
+      if (recRes.error) throw recRes.error
       if (homeRef.current !== homeId) return // home switched meanwhile
       const cats = (catRes.data ?? []) as CategoryRow[]
       const names = new Map(cats.map((c) => [c.id, c.name]))
       catRef.current = cats
       setCategoryRows(cats)
       setItems(((itemRes.data ?? []) as ItemRow[]).map((r) => toItem(r, names)))
+      setCartRows((cartRes.data ?? []) as CartRow[])
+      setRecurringRows((recRes.data ?? []) as unknown as RecurringRow[])
     } catch (err) {
       setError(messageOf(err, "Failed to load items"))
     } finally {
@@ -266,6 +353,102 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   const increaseQuantity = (id: string) => adjust(id, 1)
   const decreaseQuantity = (id: string) => adjust(id, -1)
 
+  const setQuantity = async (id: string, quantity: number) => {
+    const supabase = createClient()
+    const { error } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: Math.max(0, quantity) })
+    if (error) throw new Error(messageOf(error, "Failed to update quantity"))
+    await fetchAll()
+  }
+
+  const saveItemSettings = async (id: string, settings: ItemSettings) => {
+    const { lowLevel, targetLevel } = settings
+    if (lowLevel !== null && targetLevel !== null && targetLevel < lowLevel) {
+      throw new Error("The full level should be at least the low level")
+    }
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("inventory_items")
+      .update({
+        low_level: lowLevel,
+        target_level: targetLevel,
+        expiry_date: settings.expiryDate || null,
+        updated_by: userId,
+      })
+      .eq("id", id)
+    if (error) throw new Error(messageOf(error, "Failed to save settings"))
+    await fetchAll()
+  }
+
+  const saveRecurring = async (itemId: string, input: RecurringInput | null) => {
+    const supabase = createClient()
+    if (!input) {
+      const { error } = await supabase.from("recurring_rules").delete().eq("item_id", itemId)
+      if (error) throw new Error(messageOf(error, "Failed to stop the regular item"))
+    } else {
+      if (!(input.quantity > 0)) throw new Error("Enter a quantity above zero")
+      if (input.frequency === "every_n_days" && !(input.everyNDays && input.everyNDays > 0)) {
+        throw new Error("Enter how many days apart")
+      }
+      const { error } = await supabase.from("recurring_rules").upsert(
+        {
+          item_id: itemId,
+          frequency: input.frequency,
+          every_n_days: input.frequency === "every_n_days" ? input.everyNDays : null,
+          quantity: input.quantity,
+          next_run: input.nextRun,
+          paused_until: input.pausedUntil,
+          created_by: userId,
+        },
+        { onConflict: "item_id" },
+      )
+      if (error) throw new Error(messageOf(error, "Failed to save the regular item"))
+    }
+    await fetchAll()
+  }
+
+  const addToCart = async (input: { quantity: number; itemId?: string; productId?: string; name?: string; unit?: string }) => {
+    const hid = requireHome()
+    const supabase = createClient()
+    const { error } = await supabase.rpc("add_to_cart", {
+      p_home_id: hid,
+      p_quantity: input.quantity,
+      p_item_id: input.itemId ?? null,
+      p_product_id: input.productId ?? null,
+      p_name: input.name ?? null,
+      p_unit: input.unit ? normaliseUnit(input.unit) : null,
+    })
+    if (error) throw new Error(messageOf(error, "Failed to add to cart"))
+    await fetchAll()
+  }
+
+  const updateCartQuantity = async (lineId: string, quantity: number) => {
+    if (!(quantity > 0)) throw new Error("Enter a quantity above zero")
+    const supabase = createClient()
+    const { error } = await supabase.from("cart_items").update({ quantity }).eq("id", lineId)
+    if (error) throw new Error(messageOf(error, "Failed to update the cart"))
+    setCartRows((prev) => prev.map((r) => (r.id === lineId ? { ...r, quantity, edited_by_hand: true } : r)))
+  }
+
+  const removeFromCart = async (lineId: string) => {
+    const supabase = createClient()
+    const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: lineId })
+    if (error) throw new Error(messageOf(error, "Failed to remove from cart"))
+    setCartRows((prev) => prev.filter((r) => r.id !== lineId))
+  }
+
+  const buyCartItems = async (lines: { cartItemId: string; quantity: number }[], total: number | null) => {
+    const hid = requireHome()
+    if (lines.length === 0) throw new Error("Choose at least one item")
+    const supabase = createClient()
+    const { error } = await supabase.rpc("buy_cart_items", {
+      p_home_id: hid,
+      p_lines: lines.map((l) => ({ cart_item_id: l.cartItemId, quantity: l.quantity })),
+      p_total: total,
+    })
+    if (error) throw new Error(messageOf(error, "Failed to mark items bought"))
+    await fetchAll()
+  }
+
   const deleteItem = async (id: string) => {
     const supabase = createClient()
     const { error } = await supabase.from("inventory_items").delete().eq("id", id)
@@ -288,6 +471,34 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     await fetchAll()
   }
 
+  const itemNames = new Map(items.map((i) => [i.id, i.name]))
+  const cart: CartLine[] = cartRows.map((r) => ({
+    id: r.id,
+    itemId: r.item_id,
+    productId: r.product_id,
+    name: (r.item_id && itemNames.get(r.item_id)) || r.name,
+    quantity: num(r.quantity) ?? 0,
+    unit: r.unit,
+    source: r.source,
+    editedByHand: r.edited_by_hand,
+    createdAt: r.created_at,
+  }))
+  const cartByItem = new Map(cart.flatMap((l) => (l.itemId ? [[l.itemId, l] as const] : [])))
+  const recurringByItem = new Map(
+    recurringRows.map((r) => [
+      r.item_id,
+      {
+        id: r.id,
+        itemId: r.item_id,
+        frequency: r.frequency,
+        everyNDays: r.every_n_days,
+        quantity: num(r.quantity) ?? 0,
+        nextRun: r.next_run,
+        pausedUntil: r.paused_until,
+      } satisfies RecurringRule,
+    ]),
+  )
+
   const categories = Array.from(
     new Set(categoryRows.filter((c) => c.home_id === null || c.home_id === homeId).map((c) => c.name)),
   )
@@ -296,6 +507,17 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     <ItemsContext.Provider
       value={{
         items,
+        cart,
+        cartByItem,
+        recurringByItem,
+        adjustQuantity: adjust,
+        setQuantity,
+        saveItemSettings,
+        saveRecurring,
+        addToCart,
+        updateCartQuantity,
+        removeFromCart,
+        buyCartItems,
         categories,
         addItem,
         addItems,

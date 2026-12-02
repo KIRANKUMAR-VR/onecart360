@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Copy, Crown, MessageCircle, Trash2, UserPlus } from "lucide-react"
+import { ArrowLeft, Copy, Crown, MessageCircle, Pencil, Trash2, UserPlus } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -75,6 +75,9 @@ export default function FamilyPage() {
   const [usesApp, setUsesApp] = useState(true)
   const [canOrder, setCanOrder] = useState(false)
 
+  // Edit-member form (one member at a time)
+  const [editing, setEditing] = useState<{ id: string; name: string; mobile: string; email: string } | null>(null)
+
   const homeId = currentHome?.id
 
   const load = useCallback(async () => {
@@ -143,6 +146,37 @@ export default function FamilyPage() {
       const url = `${window.location.origin}/invite/${data as string}`
       setInviteLink({ memberName: m.name, url })
     })
+
+  const saveEdit = (m: Member) => {
+    if (!editing) return
+    const newName = editing.name.trim()
+    if (!newName) {
+      setError("Enter a name.")
+      return
+    }
+    const contactEditable = m.status !== "active"
+    const newMobile = editing.mobile.trim() || null
+    const newEmail = editing.email.trim().toLowerCase() || null
+    void run(async () => {
+      const supabase = createClient()
+      const changes: Record<string, unknown> = { name: newName }
+      if (contactEditable) {
+        changes.mobile = newMobile
+        changes.email = newEmail
+        // Adding contact details lets them be invited; removing them all means name only.
+        changes.status = newMobile || newEmail ? "invited" : "no_app"
+      }
+      const { error } = await supabase.from("home_members").update(changes).eq("id", m.id)
+      if (error) throw error
+      setEditing(null)
+      setNotice(
+        contactEditable && (newMobile !== m.mobile || newEmail !== m.email) && (newMobile || newEmail)
+          ? `${newName}'s details were updated. Share a new invite link so they can join with them.`
+          : `${newName}'s details were updated.`,
+      )
+      await load()
+    })
+  }
 
   const setOrders = (m: Member, value: boolean) =>
     run(async () => {
@@ -269,7 +303,35 @@ export default function FamilyPage() {
                     </Badge>
                   </div>
 
-                  {isOwner && !isHomeOwner && (
+                  {isOwner && !isHomeOwner && editing?.id === m.id && (
+                    <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`e-name-${m.id}`} className="text-xs">Name</Label>
+                        <Input id={`e-name-${m.id}`} value={editing.name} maxLength={60} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                      </div>
+                      {m.status !== "active" ? (
+                        <>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`e-mobile-${m.id}`} className="text-xs">Mobile number</Label>
+                            <Input id={`e-mobile-${m.id}`} type="tel" inputMode="tel" placeholder="+91 98765 43210" value={editing.mobile} onChange={(e) => setEditing({ ...editing, mobile: e.target.value })} />
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`e-email-${m.id}`} className="text-xs">Email</Label>
+                            <Input id={`e-email-${m.id}`} type="email" value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
+                          </div>
+                          <p className="text-xs text-muted-foreground">Leave both empty if they won&apos;t use the app.</p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">{m.name} has joined, so they sign in with their own account. Only the name can be changed here.</p>
+                      )}
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => saveEdit(m)} disabled={busy}>Save</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={busy}>Cancel</Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {isOwner && !isHomeOwner && editing?.id !== m.id && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <label className="flex items-center gap-2 text-sm">
                         <Switch checked={m.can_place_orders} onCheckedChange={(v) => setOrders(m, v)} disabled={busy} />
@@ -285,6 +347,14 @@ export default function FamilyPage() {
                           Make owner
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditing({ id: m.id, name: m.name, mobile: m.mobile ?? "", email: m.email ?? "" })}
+                        disabled={busy}
+                      >
+                        <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
+                      </Button>
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirm({ kind: "remove", member: m })} disabled={busy}>
                         <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
                       </Button>

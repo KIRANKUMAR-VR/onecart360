@@ -1,0 +1,329 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { CalendarClock, Minus, Plus, Repeat, ShoppingCart, Trash2 } from "lucide-react"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useItems, type RecurringInput } from "@/contexts/items-context"
+import { FREQUENCIES, expiryLabel, expiryState, formatQuantity, stepFor, todayIST } from "@/lib/catalogue"
+import type { PantryItemData } from "@/components/pantry-item"
+import { cn } from "@/lib/utils"
+
+function parseNum(v: string): number | null {
+  if (v.trim() === "") return null
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 ? n : NaN
+}
+
+function round(n: number): number {
+  return Number(n.toFixed(3))
+}
+
+function formatDate(d: string): string {
+  const [y, m, day] = d.split("-").map(Number)
+  return new Date(y, m - 1, day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+}
+
+export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onClose: () => void }) {
+  const { cartByItem, recurringByItem, setQuantity, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
+  const rule = item ? recurringByItem.get(item.id) : undefined
+  const cartLine = item ? cartByItem.get(item.id) : undefined
+
+  const [qty, setQty] = useState("")
+  const [low, setLow] = useState("")
+  const [target, setTarget] = useState("")
+  const [expiry, setExpiry] = useState("")
+  const [regular, setRegular] = useState(false)
+  const [frequency, setFrequency] = useState<RecurringInput["frequency"]>("daily")
+  const [everyN, setEveryN] = useState("2")
+  const [regQty, setRegQty] = useState("1")
+  const [nextRun, setNextRun] = useState(todayIST(1))
+  const [pausedUntil, setPausedUntil] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  // Load the item's values each time a different item is opened.
+  useEffect(() => {
+    if (!item) return
+    setQty(formatQuantity(item.quantity))
+    setLow(item.lowLevel != null ? formatQuantity(item.lowLevel) : "")
+    setTarget(item.targetLevel != null ? formatQuantity(item.targetLevel) : "")
+    setExpiry(item.expiryDate ?? "")
+    setRegular(Boolean(rule))
+    setFrequency(rule?.frequency ?? "daily")
+    setEveryN(String(rule?.everyNDays ?? 2))
+    setRegQty(formatQuantity(rule?.quantity ?? 1))
+    setNextRun(rule?.nextRun ?? todayIST(1))
+    setPausedUntil(rule?.pausedUntil ?? "")
+    setError(null)
+    setConfirmDelete(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id])
+
+  if (!item) return null
+  const step = stepFor(item.unit)
+  const exp = expiryState(expiry || null, item.stockedAt)
+  const expText = expiryLabel(exp.state, exp.daysLeft)
+
+  const bump = (dir: 1 | -1) => {
+    const current = parseNum(qty)
+    const base = current === null || Number.isNaN(current) ? 0 : current
+    setQty(formatQuantity(Math.max(0, round(base + dir * step))))
+  }
+
+  const handleSave = async () => {
+    setError(null)
+    const q = parseNum(qty)
+    const l = parseNum(low)
+    const t = parseNum(target)
+    if (q === null || Number.isNaN(q)) return setError("Enter how much you have now (0 or more).")
+    if (Number.isNaN(l) || Number.isNaN(t)) return setError("Levels must be numbers (0 or more).")
+    if (l !== null && t !== null && t < l) return setError("Full stock should be at least the low level.")
+
+    let recurring: RecurringInput | null = null
+    if (regular) {
+      const rq = Number(regQty)
+      if (!(rq > 0)) return setError("Enter how much to buy each time.")
+      const n = Number(everyN)
+      if (frequency === "every_n_days" && !(Number.isInteger(n) && n > 0)) return setError("Enter how many days apart.")
+      if (!nextRun) return setError("Choose when to start.")
+      recurring = {
+        frequency,
+        everyNDays: frequency === "every_n_days" ? n : null,
+        quantity: rq,
+        nextRun,
+        pausedUntil: pausedUntil || null,
+      }
+    }
+
+    try {
+      setSaving(true)
+      // Levels first, so the cart is worked out against the new levels.
+      const settingsChanged =
+        l !== (item.lowLevel ?? null) || t !== (item.targetLevel ?? null) || (expiry || null) !== (item.expiryDate ?? null)
+      if (settingsChanged) await saveItemSettings(item.id, { lowLevel: l, targetLevel: t, expiryDate: expiry || null })
+      if (q !== item.quantity) await setQuantity(item.id, q)
+      const ruleChanged =
+        Boolean(rule) !== regular ||
+        (recurring !== null &&
+          (rule?.frequency !== recurring.frequency ||
+            (rule?.everyNDays ?? null) !== recurring.everyNDays ||
+            rule?.quantity !== recurring.quantity ||
+            rule?.nextRun !== recurring.nextRun ||
+            (rule?.pausedUntil ?? null) !== recurring.pausedUntil))
+      if (ruleChanged) await saveRecurring(item.id, recurring)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save. Please try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleAddToCart = async () => {
+    setError(null)
+    const t = item.targetLevel
+    const need = t != null && t > item.quantity ? round(t - item.quantity) : step
+    try {
+      setBusy(true)
+      await addToCart({ itemId: item.id, quantity: need })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add to cart.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    try {
+      setBusy(true)
+      await deleteItem(item.id)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the item.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const unit = item.unit
+
+  return (
+    <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-2xl px-0 pb-0">
+        <div className="mx-auto w-full max-w-lg px-4">
+          <SheetHeader className="px-0 text-left">
+            <SheetTitle className="pr-8">{item.name}</SheetTitle>
+            <SheetDescription>{item.category}</SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-col gap-5 pb-4">
+            {/* Quantity */}
+            <section>
+              <Label htmlFor="item-qty" className="text-sm font-semibold">How much is at home</Label>
+              <div className="mt-2 flex items-center gap-2">
+                <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={() => bump(-1)} aria-label={`Less by ${step} ${unit}`}>
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <Input id="item-qty" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} className="h-11 text-center text-base font-semibold" />
+                <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={() => bump(1)} aria-label={`More by ${step} ${unit}`}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+                <span className="w-12 shrink-0 text-sm text-muted-foreground">{unit}</span>
+              </div>
+              <div className="mt-2 flex gap-2">
+                <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setQty("0")}>Finished</Button>
+                {item.targetLevel != null && (
+                  <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setQty(formatQuantity(item.targetLevel!))}>
+                    Full ({formatQuantity(item.targetLevel)} {unit})
+                  </Button>
+                )}
+              </div>
+            </section>
+
+            {/* Levels */}
+            <section className="rounded-xl border border-border/70 p-3">
+              <p className="text-sm font-semibold">Stock levels</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                When stock falls to the low level, enough to get back to full stock goes into the cart.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="item-low" className="text-xs">Running low at ({unit})</Label>
+                  <Input id="item-low" inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} placeholder="Not set" className="mt-1 h-10" />
+                </div>
+                <div>
+                  <Label htmlFor="item-target" className="text-xs">Full stock ({unit})</Label>
+                  <Input id="item-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Not set" className="mt-1 h-10" />
+                </div>
+              </div>
+            </section>
+
+            {/* Expiry */}
+            <section className="rounded-xl border border-border/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="item-expiry" className="flex items-center gap-1.5 text-sm font-semibold">
+                  <CalendarClock className="h-4 w-4 text-primary" /> Expiry date
+                </Label>
+                {expText && (
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", exp.state === "expired" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700")}>
+                    {expText}
+                  </span>
+                )}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <Input id="item-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} className="h-10" />
+                {expiry && (
+                  <Button type="button" variant="ghost" size="sm" className="h-10 shrink-0" onClick={() => setExpiry("")}>Clear</Button>
+                )}
+              </div>
+            </section>
+
+            {/* Regular item */}
+            <section className="rounded-xl border border-border/70 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label htmlFor="item-regular" className="flex items-center gap-1.5 text-sm font-semibold">
+                    <Repeat className="h-4 w-4 text-primary" /> Buy regularly
+                  </Label>
+                  <p className="mt-0.5 text-xs text-muted-foreground">For milk, bread, eggs and other regulars. Added to the cart on schedule.</p>
+                </div>
+                <Switch id="item-regular" checked={regular} onCheckedChange={setRegular} />
+              </div>
+
+              {regular && (
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="col-span-2 sm:col-span-1">
+                    <Label className="text-xs">How often</Label>
+                    <Select value={frequency} onValueChange={(v) => setFrequency(v as RecurringInput["frequency"])}>
+                      <SelectTrigger className="mt-1 h-10 w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {FREQUENCIES.map((f) => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {frequency === "every_n_days" && (
+                    <div className="col-span-2 sm:col-span-1">
+                      <Label htmlFor="item-every" className="text-xs">Every how many days</Label>
+                      <Input id="item-every" inputMode="numeric" value={everyN} onChange={(e) => setEveryN(e.target.value)} className="mt-1 h-10" />
+                    </div>
+                  )}
+                  <div>
+                    <Label htmlFor="item-regqty" className="text-xs">Quantity each time ({unit})</Label>
+                    <Input id="item-regqty" inputMode="decimal" value={regQty} onChange={(e) => setRegQty(e.target.value)} className="mt-1 h-10" />
+                  </div>
+                  <div>
+                    <Label htmlFor="item-next" className="text-xs">Next added on</Label>
+                    <Input id="item-next" type="date" min={todayIST()} value={nextRun} onChange={(e) => setNextRun(e.target.value)} className="mt-1 h-10" />
+                  </div>
+                  <div className="col-span-2">
+                    <Label htmlFor="item-pause" className="text-xs">Pause until (going away?)</Label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <Input id="item-pause" type="date" min={todayIST()} value={pausedUntil} onChange={(e) => setPausedUntil(e.target.value)} className="h-10" />
+                      {pausedUntil && (
+                        <Button type="button" variant="ghost" size="sm" className="h-10 shrink-0" onClick={() => setPausedUntil("")}>Resume</Button>
+                      )}
+                    </div>
+                    {pausedUntil && <p className="mt-1 text-xs text-muted-foreground">Paused — nothing is added until after {formatDate(pausedUntil)}.</p>}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Cart */}
+            <section className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
+              <div className="min-w-0 text-sm">
+                {cartLine ? (
+                  <p><span className="font-semibold">In the cart:</span> {formatQuantity(cartLine.quantity)} {cartLine.unit}</p>
+                ) : (
+                  <p className="text-muted-foreground">Not in the cart</p>
+                )}
+              </div>
+              {cartLine ? (
+                <Button asChild variant="outline" size="sm" className="h-9 shrink-0">
+                  <Link href="/cart"><ShoppingCart className="mr-1.5 h-4 w-4" />View cart</Link>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" className="h-9 shrink-0" onClick={handleAddToCart} disabled={busy}>
+                  <ShoppingCart className="mr-1.5 h-4 w-4" />Add to cart
+                </Button>
+              )}
+            </section>
+
+            {error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+
+            <div>
+              {confirmDelete ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 p-3">
+                  <p className="text-sm">Delete {item.name} for everyone in this home?</p>
+                  <div className="flex shrink-0 gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>Keep</Button>
+                    <Button variant="destructive" size="sm" onClick={handleDelete} disabled={busy}>Delete</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)}>
+                  <Trash2 className="mr-1.5 h-4 w-4" />Delete item
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="sticky bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <div className="mx-auto flex max-w-lg gap-2">
+            <Button variant="outline" className="h-11 flex-1" onClick={onClose} disabled={saving}>Cancel</Button>
+            <Button className="h-11 flex-1" onClick={handleSave} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
