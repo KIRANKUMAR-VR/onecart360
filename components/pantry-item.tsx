@@ -25,6 +25,7 @@ export interface PantryItemData {
   lowLevel?: number | null
   targetLevel?: number | null
   expiryDate?: string | null
+  stockedAt?: string | null
 }
 
 interface PantryItemProps {

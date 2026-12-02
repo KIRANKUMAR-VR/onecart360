@@ -1,6 +1,6 @@
 'use client'
 
-import { Menu, LogOut, Info, Mail, User, Users, Home, ShieldCheck } from 'lucide-react'
+import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus } from 'lucide-react'
 import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -39,12 +39,39 @@ export function DashboardMenu() {
           <Menu className="h-4 w-4" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-64 sm:w-80">
+      <SheetContent side="right" className="w-64 overflow-y-auto sm:w-80">
         <SheetHeader className="mb-6">
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
         
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <Link
+            href="/cart"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <ShoppingCart className="h-5 w-5 text-primary" />
+            <span className="font-medium">Shopping cart</span>
+          </Link>
+
+          <Link
+            href="/items"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Plus className="h-5 w-5 text-primary" />
+            <span className="font-medium">Add items</span>
+          </Link>
+
+          <Link
+            href="/activity"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <History className="h-5 w-5 text-primary" />
+            <span className="font-medium">Activity</span>
+          </Link>
+
           <Link
             href="/family"
             onClick={() => setOpen(false)}
@@ -83,23 +110,12 @@ export function DashboardMenu() {
             <span className="font-medium">Profile</span>
           </Link>
           
-          <Link
-            href="/#about"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          <a
+            href="mailto:support@onecart360.com"
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-muted-foreground text-sm"
           >
-            <Info className="h-5 w-5 text-primary" />
-            <span className="font-medium">About Us</span>
-          </Link>
-          
-          <Link
-            href="/#contact"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
-          >
-            <Mail className="h-5 w-5 text-primary" />
-            <span className="font-medium">Contact Us</span>
-          </Link>
+            <span>Help: support@onecart360.com</span>
+          </a>
 
           <div className="my-2 h-px bg-border" />
 

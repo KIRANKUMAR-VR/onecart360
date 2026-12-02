@@ -9,7 +9,6 @@ import {
   Droplet,
   ChevronRight,
   Home,
-  ListChecks,
   MessageCircle,
   Milk,
   Minus,
@@ -17,11 +16,11 @@ import {
   Repeat,
   Scale,
   Search,
-  ShieldCheck,
   ShoppingCart,
   Smartphone,
   Sparkles,
   Store,
+  Truck,
   UsersRound,
   Wheat,
 } from 'lucide-react'
@@ -39,58 +38,56 @@ const features = [
   {
     icon: UsersRound,
     title: 'One home, the whole family',
-    copy: 'Everyone in the house sees the same stock list. Anyone can add items or update what is left, and the list stays in step on every phone.',
+    copy: 'Everyone in the house sees the same stock list. Anyone can update what is left, and the list stays in step on every phone.',
   },
   {
     icon: MessageCircle,
     title: 'Invite family on WhatsApp',
-    copy: 'Add a family member’s mobile number or email and send them a personal invite link on WhatsApp. They sign in with their own account.',
+    copy: 'Add a family member’s mobile number or email and send a personal invite link on WhatsApp. You decide who can place orders.',
   },
   {
-    icon: ShieldCheck,
-    title: 'You decide who orders',
-    copy: 'The home owner chooses which members can place orders. Everyone else can still update stock and see what is needed.',
+    icon: ShoppingCart,
+    title: 'A cart that fills itself',
+    copy: 'When an item falls to its low level, it goes into the shared cart with just enough to get back to full stock.',
+  },
+  {
+    icon: Repeat,
+    title: 'Daily and weekly items',
+    copy: 'Milk, bread, eggs and other regulars are added to the cart on the schedule you set. Pause any time you are away.',
+  },
+  {
+    icon: CalendarClock,
+    title: 'Expiry reminders',
+    copy: 'Items close to their expiry date are flagged, timed to how long each item usually keeps.',
+  },
+  {
+    icon: Check,
+    title: 'Tick it off when bought',
+    copy: 'Whoever does the shopping ticks items off. Stock goes up for everyone, and anything bought only partly stays in the cart.',
   },
   {
     icon: Search,
     title: 'Ready-made Indian grocery list',
-    copy: 'Hundreds of everyday items — dals, atta, rice, masalas, oils, dairy, snacks and cleaning supplies — just type a few letters and pick.',
-  },
-  {
-    icon: ListChecks,
-    title: 'Quick start checklist',
-    copy: 'When you create a home, tick the items you usually keep and your stock list is ready in a couple of minutes.',
-  },
-  {
-    icon: BellRing,
-    title: 'Low stock at a glance',
-    copy: 'Set a “low” level for each item. Tap + or − as you use things and you can see straight away what is running out.',
-  },
-  {
-    icon: Home,
-    title: 'More than one home',
-    copy: 'Manage your own home, your parents’ home or a holiday home from one account, and switch between them in a tap.',
+    copy: 'Hundreds of everyday items — dals, atta, rice, masalas, oils, dairy and more. Type a few letters, or tick a starter checklist.',
   },
   {
     icon: Smartphone,
     title: 'Works like an app',
-    copy: 'Add OneCart360 to your phone’s home screen straight from the browser — no app store download, built to load fast on 4G.',
+    copy: 'Add OneCart360 to your home screen straight from the browser — no app store download, built to load fast on 4G.',
   },
 ]
 
 const steps = [
   { n: '01', icon: Home, title: 'Create your home', copy: 'Give your home a name and tick the items you usually keep from the starter checklist.' },
   { n: '02', icon: MessageCircle, title: 'Invite your family', copy: 'Send each member their own invite link on WhatsApp. Choose who is allowed to place orders.' },
-  { n: '03', icon: Plus, title: 'Update as you use', copy: 'Tap − when something is used up and + when you restock. Everyone sees the change.' },
-  { n: '04', icon: ShoppingCart, title: 'Know what to buy', copy: 'Items below their low level stand out, so whoever goes shopping knows exactly what is needed.' },
+  { n: '03', icon: Minus, title: 'Update as you use', copy: 'Tap − when something is used up. Low items and regulars go into the cart by themselves.' },
+  { n: '04', icon: ShoppingCart, title: 'Shop from the cart', copy: 'Share the list on WhatsApp, tick what you bought, and stock updates for the whole family.' },
 ]
 
 const comingSoon = [
-  { icon: ShoppingCart, title: 'Cart that fills itself', copy: 'Low items go into a shared cart automatically, with the quantity needed to refill to your usual level.' },
-  { icon: Repeat, title: 'Daily and weekly items', copy: 'Milk, bread, eggs and other regulars added to the cart on the schedule you set — pause any time.' },
-  { icon: CalendarClock, title: 'Expiry reminders', copy: 'See which items are close to their expiry date, timed to how long each item usually lasts.' },
-  { icon: Store, title: 'Send your list to a local store', copy: 'Share the cart with your neighbourhood kirana store by link or WhatsApp.' },
+  { icon: Store, title: 'Send your cart to a local store', copy: 'Share the cart with your neighbourhood kirana store as a simple order page they can open.' },
   { icon: Scale, title: 'Compare before you buy', copy: 'Check price and freshness across online grocery apps before placing an order.' },
+  { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the grocery delivery app you already use.' },
 ]
 
 const stockRows = [
@@ -146,7 +143,7 @@ export function LandingPage() {
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Shared with your family</span>
-              <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Hundreds of grocery items ready</span>
+              <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Cart fills itself when stock runs low</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Works on any phone</span>
             </div>
           </div>
@@ -183,7 +180,7 @@ export function LandingPage() {
               </div>
               <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/70 p-3.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ShoppingCart className="size-4" /></span>
-                <div className="min-w-0"><p className="text-xs font-semibold text-amber-950">3 items need buying</p><p className="mt-0.5 truncate text-[11px] text-amber-900/70">Toor Dal, Sunflower Oil, Atta</p></div>
+                <div className="min-w-0"><p className="text-xs font-semibold text-amber-950">3 items in the cart</p><p className="mt-0.5 truncate text-[11px] text-amber-900/70">Toor Dal, Sunflower Oil, Atta</p></div>
                 <ChevronRight className="ml-auto size-4 shrink-0 text-amber-700" />
               </div>
               <div className="mt-4 flex items-center gap-2 px-1 text-[11px] text-muted-foreground"><span className="size-1.5 rounded-full bg-primary" /> Updated by Ravi a few minutes ago</div>
@@ -247,9 +244,9 @@ export function LandingPage() {
           <div className="mx-auto mb-11 max-w-xl text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">On the way</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Coming soon to OneCart360</h2>
-            <p className="mt-3 text-muted-foreground">We&apos;re building the rest of the journey — from noticing what&apos;s low to getting it delivered.</p>
+            <p className="mt-3 text-muted-foreground">Next up: getting what&apos;s in your cart from the shop to your door.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {comingSoon.map(({ icon: Icon, title, copy }) => <article key={title} className="relative rounded-2xl border border-dashed border-border bg-white p-6">
               <span className="absolute right-4 top-4 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Soon</span>
               <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground/70"><Icon className="size-5" /></span>

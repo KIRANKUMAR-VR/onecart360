@@ -4,23 +4,27 @@ import { useState, useMemo } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import {
-  Plus, ChevronDown, Package, PackageX,
-  Search, X, AlertTriangle
+  Plus, Minus, ChevronDown, Package, PackageX,
+  Search, X, AlertTriangle, ShoppingCart, CalendarClock, Repeat
 } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { HomeSwitcher } from "@/components/home-switcher"
 import { useHome } from "@/contexts/home-context"
-import { formatQuantity } from "@/lib/catalogue"
+import { expiryLabel, expiryState, formatQuantity, stepFor } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
-import { EditQuantityDialog } from "@/components/edit-quantity-dialog"
+import { ItemSheet } from "@/components/item-sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 import type { PantryItemData } from "@/components/pantry-item"
 
-type FilterType = "all" | "in-stock" | "out-of-stock"
+type FilterType = "all" | "low" | "expiring" | "in-stock"
+
+function isExpiring(item: PantryItemData): boolean {
+  return expiryState(item.expiryDate, item.stockedAt).state !== null
+}
 
 function getGreeting() {
   const hour = new Date().getHours()
@@ -29,75 +33,108 @@ function getGreeting() {
   return "Good Evening"
 }
 
-// Inline modern card — only used on dashboard
+// Item card — tap to open the item sheet; − / + change stock straight away.
 function DashboardItemCard({
   item,
-  onToggleStock,
-  onEditClick,
+  inCart,
+  regular,
+  onAdjust,
+  onOpen,
 }: {
   item: PantryItemData
-  onToggleStock: (id: string, inStock: boolean) => Promise<void>
-  onEditClick: (item: PantryItemData) => void
+  inCart: boolean
+  regular: boolean
+  onAdjust: (id: string, delta: number) => Promise<void>
+  onOpen: (item: PantryItemData) => void
 }) {
-  const [isToggling, setIsToggling] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const step = stepFor(item.unit)
+  const exp = expiryState(item.expiryDate, item.stockedAt)
+  const expText = expiryLabel(exp.state, exp.daysLeft)
 
-  const handleToggle = async () => {
+  const change = async (delta: number) => {
     try {
-      setIsToggling(true)
-      await onToggleStock(item.id, !item.inStock)
+      setBusy(true)
+      await onAdjust(item.id, delta)
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Could not update")
     } finally {
-      setIsToggling(false)
+      setBusy(false)
     }
   }
 
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-card shadow-sm border border-border/50 transition-all duration-200 hover:shadow-md active:scale-[0.99]",
+        "flex items-center justify-between gap-2 pl-4 pr-2 py-3 rounded-xl bg-card shadow-sm border border-border/50 transition-all duration-200",
         !item.inStock && "bg-low-stock-bg border-yellow-200"
       )}
     >
-      {/* Left: name + qty */}
       <button
         className="flex-1 min-w-0 text-left"
-        onClick={() => onEditClick(item)}
-        aria-label={`Edit ${item.name}`}
+        onClick={() => onOpen(item)}
+        aria-label={`Open ${item.name}`}
       >
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={cn(
-            "font-semibold text-sm truncate",
-            !item.inStock && "text-low-stock"
-          )}>
-            {item.name}
-          </span>
-          {!item.inStock && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-100 text-yellow-700 border border-yellow-200 shrink-0">
-              <AlertTriangle className="h-2.5 w-2.5" />
-              Needs Refill
-            </span>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {formatQuantity(item.quantity)} {item.unit} &middot; {item.category}
+        <span className={cn("block font-semibold text-sm truncate", !item.inStock && "text-low-stock")}>
+          {item.name}
+        </span>
+        <p className="text-xs text-muted-foreground mt-0.5 truncate">
+          <span className="font-medium text-foreground/80">{formatQuantity(item.quantity)} {item.unit}</span> &middot; {item.category}
         </p>
+        {(!item.inStock || expText || inCart || regular) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {!item.inStock && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200">
+                <AlertTriangle className="h-2.5 w-2.5" />
+                {item.quantity <= 0 ? "Finished" : "Running low"}
+              </span>
+            )}
+            {expText && (
+              <span className={cn(
+                "inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border",
+                exp.state === "expired" ? "bg-red-50 text-red-700 border-red-200" : "bg-orange-50 text-orange-700 border-orange-200"
+              )}>
+                <CalendarClock className="h-2.5 w-2.5" />
+                {expText}
+              </span>
+            )}
+            {inCart && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                <ShoppingCart className="h-2.5 w-2.5" />
+                In cart
+              </span>
+            )}
+            {regular && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                <Repeat className="h-2.5 w-2.5" />
+                Regular
+              </span>
+            )}
+          </div>
+        )}
       </button>
 
-      {/* Right: status pill + toggle */}
-      <div className="flex items-center gap-2 shrink-0">
-        <button
-          onClick={handleToggle}
-          disabled={isToggling}
-          className={cn(
-            "text-xs font-semibold px-3 py-1.5 rounded-full transition-all duration-200 border",
-            item.inStock
-              ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
-              : "bg-muted text-muted-foreground border-border hover:bg-accent",
-            isToggling && "opacity-50 cursor-not-allowed"
-          )}
-          aria-label={item.inStock ? "Mark as out of stock" : "Mark as in stock"}
+      <div className="flex items-center gap-1 shrink-0">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 rounded-lg"
+          onClick={() => change(-step)}
+          disabled={busy || item.quantity <= 0}
+          aria-label={`Used ${step} ${item.unit} of ${item.name}`}
         >
-          {isToggling ? "..." : item.inStock ? "In Stock" : "Out of Stock"}
-        </button>
+          <Minus className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 rounded-lg"
+          onClick={() => change(step)}
+          disabled={busy}
+          aria-label={`Added ${step} ${item.unit} of ${item.name}`}
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
       </div>
     </div>
   )
@@ -117,31 +154,21 @@ function SkeletonCard() {
 }
 
 export default function Dashboard() {
-  const { items, toggleStock, updateItem, isLoading, error } = useItems()
+  const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading, error } = useItems()
   const { homes, isLoading: homesLoading } = useHome()
   const isMobile = useIsMobile()
   const [stockInOpen, setStockInOpen] = useState(true)
   const [stockOutOpen, setStockOutOpen] = useState(true)
-  const [editingItem, setEditingItem] = useState<PantryItemData | null>(null)
-  const [isUpdating, setIsUpdating] = useState(false)
+  const [openItemId, setOpenItemId] = useState<string | null>(null)
+  const openItem = openItemId ? items.find(i => i.id === openItemId) ?? null : null
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<FilterType>("all")
-
-  const handleSaveQuantity = async (newQuantity: number) => {
-    if (!editingItem) return
-    try {
-      setIsUpdating(true)
-      await updateItem(editingItem.id, editingItem.name, newQuantity, editingItem.unit, editingItem.category)
-      setEditingItem(null)
-    } finally {
-      setIsUpdating(false)
-    }
-  }
 
   const filteredItems = useMemo(() => {
     let result = items
     if (filter === "in-stock") result = result.filter(i => i.inStock)
-    if (filter === "out-of-stock") result = result.filter(i => !i.inStock)
+    if (filter === "low") result = result.filter(i => !i.inStock)
+    if (filter === "expiring") result = result.filter(isExpiring)
     if (search.trim()) {
       const q = search.toLowerCase()
       result = result.filter(i =>
@@ -156,11 +183,13 @@ export default function Dashboard() {
   const outOfStockItems = filteredItems.filter(i => !i.inStock)
   const totalItems = items.length
   const outOfStockCount = items.filter(i => !i.inStock).length
+  const expiringCount = items.filter(isExpiring).length
 
   const filters: { label: string; value: FilterType }[] = [
     { label: "All", value: "all" },
-    { label: "In Stock", value: "in-stock" },
-    { label: "Out of Stock", value: "out-of-stock" },
+    { label: `Running low${outOfStockCount ? ` (${outOfStockCount})` : ""}`, value: "low" },
+    ...(expiringCount ? [{ label: `Expiring (${expiringCount})`, value: "expiring" as FilterType }] : []),
+    { label: "In stock", value: "in-stock" },
   ]
 
   if (!homesLoading && homes.length === 0) {
@@ -208,7 +237,17 @@ export default function Dashboard() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0">
-              <Button asChild size="sm" className="h-8 px-3 text-xs font-semibold">
+              <Button asChild variant="outline" size="sm" className="relative h-9 w-9 p-0" aria-label={`Cart, ${cart.length} items`}>
+                <Link href="/cart">
+                  <ShoppingCart className="h-4 w-4" />
+                  {cart.length > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                      {cart.length}
+                    </span>
+                  )}
+                </Link>
+              </Button>
+              <Button asChild size="sm" className="hidden sm:inline-flex h-9 px-3 text-xs font-semibold">
                 <Link href="/items">
                   <Plus className="h-3.5 w-3.5 mr-1" />
                   Add Item
@@ -226,8 +265,13 @@ export default function Dashboard() {
               </span>
               {outOfStockCount > 0 && (
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-700 border border-yellow-200">
-                  {outOfStockCount} need refill
+                  {outOfStockCount} running low
                 </span>
+              )}
+              {cart.length > 0 && (
+                <Link href="/cart" className="text-xs font-semibold px-2.5 py-1 rounded-full bg-card text-foreground border border-border">
+                  {cart.length} in cart
+                </Link>
               )}
             </div>
           )}
@@ -260,13 +304,13 @@ export default function Dashboard() {
             </div>
 
             {/* Filter pills */}
-            <div className="flex gap-2">
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
               {filters.map(f => (
                 <button
                   key={f.value}
                   onClick={() => setFilter(f.value)}
                   className={cn(
-                    "text-xs font-semibold px-3 py-1.5 rounded-full border transition-all duration-200",
+                    "shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-full border transition-all duration-200",
                     filter === f.value
                       ? "bg-primary text-primary-foreground border-primary shadow-sm"
                       : "bg-card text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
@@ -336,7 +380,7 @@ export default function Dashboard() {
                   <button className="flex items-center justify-between w-full px-3 py-2.5 rounded-xl bg-yellow-50 border border-yellow-200 hover:bg-yellow-100 transition-colors">
                     <div className="flex items-center gap-2">
                       <PackageX className="h-4 w-4 text-yellow-600" />
-                      <span className="font-semibold text-sm text-yellow-800">Out of Stock</span>
+                      <span className="font-semibold text-sm text-yellow-800">Running low</span>
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-yellow-200 text-yellow-700">
                         {outOfStockItems.length}
                       </span>
@@ -353,8 +397,10 @@ export default function Dashboard() {
                       <DashboardItemCard
                         key={item.id}
                         item={item}
-                        onToggleStock={toggleStock}
-                        onEditClick={setEditingItem}
+                        inCart={cartByItem.has(item.id)}
+                        regular={recurringByItem.has(item.id)}
+                        onAdjust={adjustQuantity}
+                        onOpen={(i) => setOpenItemId(i.id)}
                       />
                     ))}
                   </div>
@@ -369,7 +415,7 @@ export default function Dashboard() {
                   <button className="flex items-center justify-between w-full px-3 py-2.5 rounded-xl bg-primary/8 border border-primary/15 hover:bg-primary/12 transition-colors">
                     <div className="flex items-center gap-2">
                       <Package className="h-4 w-4 text-primary" />
-                      <span className="font-semibold text-sm text-primary">In Stock</span>
+                      <span className="font-semibold text-sm text-primary">In stock</span>
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary">
                         {inStockItems.length}
                       </span>
@@ -386,8 +432,10 @@ export default function Dashboard() {
                       <DashboardItemCard
                         key={item.id}
                         item={item}
-                        onToggleStock={toggleStock}
-                        onEditClick={setEditingItem}
+                        inCart={cartByItem.has(item.id)}
+                        regular={recurringByItem.has(item.id)}
+                        onAdjust={adjustQuantity}
+                        onOpen={(i) => setOpenItemId(i.id)}
                       />
                     ))}
                   </div>
@@ -410,14 +458,8 @@ export default function Dashboard() {
         </Link>
       )}
 
-      {/* ── Edit Quantity Dialog ── */}
-      <EditQuantityDialog
-        item={editingItem}
-        isOpen={editingItem !== null}
-        onClose={() => setEditingItem(null)}
-        onSave={handleSaveQuantity}
-        isLoading={isUpdating}
-      />
+      {/* ── Item details ── */}
+      <ItemSheet item={openItem} onClose={() => setOpenItemId(null)} />
     </main>
   )
 }
