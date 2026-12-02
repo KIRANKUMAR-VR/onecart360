@@ -1,68 +1,38 @@
-'use client'
-
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
-import Dashboard from './dashboard'
+import { createClient } from '@/lib/supabase/server'
 import { LandingPage } from '@/components/landing-page'
+import Dashboard from './dashboard'
+import { AuthListener } from './auth-listener'
 
-export default function HomePage() {
-  const [user, setUser] = useState<any>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const router = useRouter()
+// Auth depends on request cookies, so this page is rendered per request.
+export const dynamic = 'force-dynamic'
 
-  useEffect(() => {
-    const supabase = createClient()
+/**
+ * Home page — rendered on the server so crawlers and no-JS visitors get the
+ * full landing page HTML instead of a client-side "Loading..." spinner.
+ *
+ * Signed-in users get the dashboard; everyone else gets the landing page.
+ * Client-only concerns (password-recovery hash links, reacting to sign-in /
+ * sign-out in other tabs) live in <AuthListener />.
+ */
+export default async function HomePage() {
+  let isSignedIn = false
 
-    // Check for recovery hash BEFORE setting up any auth listeners.
-    // If the URL contains #type=recovery the Supabase client will fire
-    // PASSWORD_RECOVERY — we must navigate away immediately so the hash
-    // is preserved for the reset-password page to process.
-    if (typeof window !== 'undefined') {
-      const hashParams = new URLSearchParams(window.location.hash.slice(1))
-      if (hashParams.get('type') === 'recovery') {
-        window.location.replace(`/auth/reset-password${window.location.hash}`)
-        return
-      }
-    }
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        window.location.replace(`/auth/reset-password${window.location.hash}`)
-        return
-      }
-      setUser(session?.user || null)
-      setIsLoading(false)
-    })
-
-    // Only run checkUser after confirming this is NOT a recovery flow
-    const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      setUser(user)
-      setIsLoading(false)
-    }
-    checkUser()
-
-    return () => subscription.unsubscribe()
-  }, [router])
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    )
+  try {
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    isSignedIn = Boolean(user)
+  } catch (error) {
+    // Missing env vars or a Supabase outage should never blank the public
+    // landing page — fall back to the signed-out view.
+    console.error('[home] Failed to resolve Supabase user:', error)
   }
 
-  // If authenticated, show dashboard
-  if (user) {
-    return <Dashboard />
-  }
-
-  // Otherwise show landing page
-  return <LandingPage />
+  return (
+    <>
+      <AuthListener serverSignedIn={isSignedIn} />
+      {isSignedIn ? <Dashboard /> : <LandingPage />}
+    </>
+  )
 }
-
