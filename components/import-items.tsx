@@ -97,7 +97,7 @@ export function ImportItems({ onImport }: ImportItemsProps) {
         const workbook = XLSX.read(buffer, { type: "array" })
         const sheetName = workbook.SheetNames[0]
         const worksheet = workbook.Sheets[sheetName]
-        const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { header: 1 })
+        const data = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 })
 
         const items: ParsedItem[] = []
         
@@ -111,7 +111,7 @@ export function ImportItems({ onImport }: ImportItemsProps) {
           ) ? 1 : 0
 
         for (let i = startRow; i < data.length; i++) {
-          const row = data[i] as unknown[]
+          const row = data[i]
           if (row && row.length > 0) {
             const name = String(row[0] || "").trim()
             if (name) {
