@@ -1,0 +1,16 @@
+# Supabase
+
+The app's database lives in the Supabase project **onecart360-mumbai** (region `ap-south-1`).
+Migrations in `migrations/` are applied in filename order and describe the whole schema:
+
+| File | What it does |
+| --- | --- |
+| `20261202100000_core_schema.sql` | Tables: profiles, homes, members, invites, categories, products, inventory, recurring rules, cart, stores, purchases, shared carts, activity log |
+| `20261202100100_row_level_security.sql` | Row-level security: only active members of a home reach its rows; owner-only and "can place orders" rules |
+| `20261202100200_functions.sql` | Atomic actions: change quantity, record purchase (with kg/g and L/ml conversion), low stock to cart, recurring items, invites, shared cart page, 30-day delete/restore |
+| `20261202100300_scheduled_jobs.sql` | Daily jobs (00:30 and 01:00 IST): recurring items to cart, purge data deleted over 30 days ago |
+| `20261202100400_seed_catalogue.sql` | 18 template categories and the starter master product list (389 products and variants) |
+| `20261202100500_hardening.sql` | Signed-out visitors can read only active products and a shared cart by token; extra indexes |
+
+The rules follow "OneCart360 — Product Requirements & Design (v1)".
+The old `onecart360` project (us-east-1) still serves the live site until the switchover in Phase 2.
