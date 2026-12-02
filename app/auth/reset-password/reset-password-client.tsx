@@ -1,6 +1,6 @@
 'use client'
 
-import { createClient } from '@/lib/supabase/client'
+import { createClient, createImplicitClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -157,13 +157,18 @@ function ResetPasswordInner() {
   //   ?error= → link expired/invalid
   //
   useEffect(() => {
-    const supabase = createClient()
-
     const tokenHash = searchParams.get('token_hash')
-    const urlError  = searchParams.get('error')
 
     const hashParams   = new URLSearchParams(window.location.hash.slice(1))
     const hasHashToken = hashParams.has('access_token') && hashParams.get('type') === 'recovery'
+    // Expired / used links come back as #error=access_denied&error_code=otp_expired
+    const urlError     = searchParams.get('error') || hashParams.get('error') || hashParams.get('error_code')
+
+    // Reset emails use the IMPLICIT flow (see forgot-password). A PKCE client
+    // refuses to read #access_token from the URL, so the hash path must use
+    // the implicit client. Both share cookie storage, so updateUser() via
+    // createClient() later sees the same session.
+    const supabase = hasHashToken ? createImplicitClient() : createClient()
 
     if (process.env.NODE_ENV === 'development') {
       setDebugInfo({
@@ -208,7 +213,7 @@ function ResetPasswordInner() {
         if (process.env.NODE_ENV === 'development') {
           setDebugInfo((d) => d ? { ...d, sessionStatus: `event: ${event}` } : d)
         }
-        if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) {
+        if (event === 'PASSWORD_RECOVERY' || ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session)) {
           window.history.replaceState({}, '', '/auth/reset-password')
           setScreen('form')
         }

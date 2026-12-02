@@ -51,5 +51,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}${next}`)
   }
 
+  // ── Expired / already-used link (Supabase adds ?error=...) ────────────────
+  if (searchParams.get('error') || searchParams.get('error_code')) {
+    if (next === '/auth/reset-password') {
+      return NextResponse.redirect(`${origin}/auth/reset-password?error=invalid_token`)
+    }
+    return NextResponse.redirect(`${origin}/auth/error`)
+  }
+
+  // ── Implicit flow (#access_token=...&type=recovery) ───────────────────────
+  // The server never sees the #fragment. For password reset, forward to the
+  // reset page; browsers carry the fragment across a redirect whose Location
+  // has none, so the reset page receives the tokens and creates the session.
+  if (next === '/auth/reset-password') {
+    return NextResponse.redirect(`${origin}/auth/reset-password`)
+  }
+
   return NextResponse.redirect(`${origin}/auth/login`)
 }

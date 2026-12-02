@@ -42,7 +42,13 @@ export function createImplicitClient() {
     throw new Error('Missing Supabase credentials')
   }
 
+  // isSingleton: false is REQUIRED. @supabase/ssr caches one browser client
+  // per page by default, so without it this call silently returns the PKCE
+  // singleton already created by ItemsProvider/AuthListener and the reset
+  // email is sent with a device-bound PKCE link anyway. Storage (cookies) is
+  // still shared, so the session it creates is visible to createClient().
   return createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    isSingleton: false,
     auth: { flowType: 'implicit' },
   })
 }
