@@ -85,7 +85,7 @@ const steps = [
 ]
 
 const comingSoon = [
-  { icon: Store, title: 'Send your cart to a local store', copy: 'Share the cart with your neighbourhood kirana store as a simple order page they can open.' },
+  { icon: Store, title: 'Order from stores near you', copy: 'Send your cart to approved kirana stores nearby. They tick what they have and quote prices; you approve, they deliver.' },
   { icon: Scale, title: 'Compare before you buy', copy: 'Check price and freshness across online grocery apps before placing an order.' },
   { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the grocery delivery app you already use.' },
 ]
@@ -257,6 +257,20 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* For shop owners */}
+      <section className="px-4 pb-6 sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 rounded-2xl border border-border/70 bg-[#fafbf8] px-5 py-5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Store className="size-5" /></span>
+            <div>
+              <p className="font-semibold">Own a kirana or grocery store?</p>
+              <p className="text-sm text-muted-foreground">Join OneCart360 and get shopping lists from families near you.</p>
+            </div>
+          </div>
+          <Link href="/store"><Button variant="outline" className="font-semibold">Join as a store <ArrowRight className="ml-2 size-4" /></Button></Link>
+        </div>
+      </section>
+
       {/* Final call to action */}
       <section className="px-4 pb-16 sm:px-8 sm:pb-20">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[1.75rem] bg-[#173c2b] px-5 py-8 text-white sm:px-10 sm:py-10 md:flex-row md:items-center md:py-12">
@@ -273,6 +287,7 @@ export function LandingPage() {
             <Link href="/terms-and-conditions" className="transition-colors hover:text-foreground">Terms &amp; Conditions</Link>
             <a href="mailto:support@onecart360.com" className="transition-colors hover:text-foreground">Contact</a>
             <Link href="/auth/login" className="transition-colors hover:text-foreground">Sign in</Link>
+            <Link href="/store" className="transition-colors hover:text-foreground">For stores</Link>
           </div>
           <p className="text-xs">© {new Date().getFullYear()} OneCart360</p>
         </div>
