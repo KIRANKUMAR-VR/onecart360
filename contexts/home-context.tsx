@@ -15,6 +15,12 @@ export interface Home {
   ownerId: string
 }
 
+export interface MyStore {
+  id: string
+  name: string
+  status: "pending" | "approved" | "rejected" | "suspended"
+}
+
 export interface HomeInput {
   name: string
   address?: string
@@ -29,6 +35,8 @@ interface HomeContextType {
   canPlaceOrders: boolean
   isAdmin: boolean
   isLoading: boolean
+  /** The shop this person runs on OneCart360, if any. */
+  myStore: MyStore | null
   /** Set when this account was deleted and can still be restored. */
   accountDeletedAt: string | null
   selectHome: (id: string) => void
@@ -61,17 +69,19 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [orderHomes, setOrderHomes] = useState<Set<string>>(new Set())
   const [isAdmin, setIsAdmin] = useState(false)
+  const [myStore, setMyStore] = useState<MyStore | null>(null)
   const [accountDeletedAt, setAccountDeletedAt] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   // No signal: show the homes saved the last time this phone was online.
   const loadSaved = useCallback((uid: string): boolean => {
-    type Saved = { homes: Home[]; orderHomes: string[]; isAdmin: boolean }
+    type Saved = { homes: Home[]; orderHomes: string[]; isAdmin: boolean; myStore?: MyStore | null }
     const saved = readCache<Saved>(`homes.${uid}`)
     if (!saved) return false
     setHomes(saved.homes)
     setOrderHomes(new Set(saved.orderHomes))
     setIsAdmin(saved.isAdmin)
+    setMyStore(saved.myStore ?? null)
     const storedId = readStoredHomeId()
     const pick = saved.homes.find((h) => h.id === storedId) ?? saved.homes[0] ?? null
     setCurrentId(pick ? pick.id : null)
@@ -84,7 +94,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       return
     }
     const supabase = createClient()
-    const [homesRes, membersRes, adminRes, profileRes] = await Promise.all([
+    const [homesRes, membersRes, adminRes, profileRes, storeRes] = await Promise.all([
       supabase
         .from("homes")
         .select("id, name, address, pincode, lat, lng, recurring_paused_until, owner_id")
@@ -97,6 +107,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         .eq("status", "active"),
       supabase.from("app_admins").select("user_id").eq("user_id", uid).maybeSingle(),
       supabase.from("profiles").select("deleted_at").eq("id", uid).maybeSingle(),
+      supabase.from("stores").select("id, name, status").eq("owner_id", uid).maybeSingle(),
     ])
 
     // Signal dropped during the request: use the saved copy.
@@ -125,8 +136,11 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       ),
     )
     setIsAdmin(Boolean(adminRes.data))
+    const shop = (storeRes.data as MyStore | null) ?? null
+    setMyStore(shop)
     writeCache(`homes.${uid}`, {
       homes: list,
+      myStore: shop,
       orderHomes: (membersRes.data ?? []).filter((m) => m.can_place_orders).map((m) => m.home_id as string),
       isAdmin: Boolean(adminRes.data),
     })
@@ -178,6 +192,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
           setHomes([])
           setCurrentId(null)
           setIsAdmin(false)
+          setMyStore(null)
           setAccountDeletedAt(null)
           setIsLoading(false)
         }
@@ -241,6 +256,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         canPlaceOrders,
         isAdmin,
         isLoading,
+        myStore,
         accountDeletedAt,
         selectHome,
         createHome,

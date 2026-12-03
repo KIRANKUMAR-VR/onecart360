@@ -77,7 +77,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/landing') ||
     pathname === '/privacy-policy' ||
     pathname === '/terms-and-conditions'
-  const protectedPaths = ['/items', '/dashboard', '/family', '/homes', '/admin', '/profile', '/cart', '/activity', '/purchases', '/store', '/stores']
+  const protectedPaths = ['/items', '/dashboard', '/family', '/homes', '/admin', '/profile', '/cart', '/activity', '/purchases', '/store', '/stores', '/orders']
   const isProtectedPath = protectedPaths.some(path =>
     pathname === path || pathname.startsWith(path + '/')
   )

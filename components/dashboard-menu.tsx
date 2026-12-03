@@ -1,6 +1,6 @@
 'use client'
 
-import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store } from 'lucide-react'
+import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store, Send } from 'lucide-react'
 import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -18,7 +18,7 @@ import {
 export function DashboardMenu() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const { isAdmin } = useHome()
+  const { isAdmin, myStore } = useHome()
 
   const handleLogout = async () => {
     const supabase = createClient()
@@ -79,6 +79,15 @@ export function DashboardMenu() {
           >
             <Store className="h-5 w-5 text-primary" />
             <span className="font-medium">Stores near you</span>
+          </Link>
+
+          <Link
+            href="/orders"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Send className="h-5 w-5 text-primary" />
+            <span className="font-medium">Store orders</span>
           </Link>
 
           <Link
@@ -143,7 +152,9 @@ export function DashboardMenu() {
             className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
           >
             <Store className="h-5 w-5 text-primary" />
-            <span className="font-medium">My store (for shop owners)</span>
+            <span className="font-medium">
+              {myStore?.status === 'approved' ? 'Switch to my store' : myStore ? 'My store' : 'Join as a store'}
+            </span>
           </Link>
 
           <a
