@@ -14,6 +14,8 @@ import {
   type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
+import { notifyOrder } from "@/lib/notify"
+import { AlertsToggle } from "@/components/alerts-toggle"
 
 interface StoreInfo {
   id: string
@@ -94,27 +96,31 @@ export default function OrdersPage() {
     return [...map.values()].sort((a, b) => b.sentAt.localeCompare(a.sentAt))
   }, [orders])
 
-  const run = async (key: string, fn: () => PromiseLike<{ error: unknown }>, done: string) => {
+  const run = async (key: string, fn: () => PromiseLike<{ error: unknown }>, done: string, after?: () => void) => {
     setError(null)
     setBusy(key)
     const { error } = await fn()
     setBusy(null)
     setConfirmId(null)
     if (error) return setError(messageOf(error, "Could not update. Please try again."))
+    after?.()
     setNotice(done)
     await load()
   }
 
   const approve = (o: StoreOrder) =>
     run(o.id, () => createClient().rpc("accept_store_reply", { p_order_id: o.id }),
-      `Approved! ${stores[o.store_id]?.name ?? "The store"} now has your address and will deliver.`)
+      `Approved! ${stores[o.store_id]?.name ?? "The store"} now has your address and will deliver.`,
+      () => notifyOrder("order_accepted", o.id))
   const cancel = (o: StoreOrder) =>
-    run(o.id, () => createClient().rpc("cancel_store_order", { p_order_id: o.id }), "Cancelled")
+    run(o.id, () => createClient().rpc("cancel_store_order", { p_order_id: o.id }), "Cancelled",
+      () => notifyOrder("order_cancelled", o.id))
   const cancelBatch = (b: Batch) =>
     run(b.id, async () => {
       for (const o of b.orders.filter(isOpen)) {
         const res = await createClient().rpc("cancel_store_order", { p_order_id: o.id })
         if (res.error) return res
+        notifyOrder("order_cancelled", o.id)
       }
       return { error: null }
     }, "Request cancelled")
@@ -154,6 +160,7 @@ export default function OrdersPage() {
           </p>
         )}
         {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+        {batches.length > 0 && <AlertsToggle who="family" />}
         {!isOnline && <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">You&apos;re offline — orders load when you&apos;re back online.</p>}
 
         {loading ? (

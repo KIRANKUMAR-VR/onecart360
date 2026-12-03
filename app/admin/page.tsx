@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AdminStores } from "@/components/admin-stores"
 import { AdminSwitches } from "@/components/admin-switches"
+import { AdminStoreLeads } from "@/components/admin-store-leads"
 
 const FREQUENCIES = [
   { value: "none", label: "Not recurring" },
@@ -227,8 +228,9 @@ export default function AdminPage() {
             <AdminSwitches />
           </TabsContent>
 
-          <TabsContent value="stores" className="pt-3">
+          <TabsContent value="stores" className="flex flex-col gap-8 pt-3">
             <AdminStores />
+            <AdminStoreLeads />
           </TabsContent>
 
           <TabsContent value="products" className="flex flex-col gap-3 pt-3">
