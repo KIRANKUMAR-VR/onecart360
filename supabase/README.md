@@ -15,6 +15,7 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261202110100_rejoin_after_removal.sql` | A removed member can be invited and join again |
 | `20261202110200_public_template_categories.sql` | Template category names readable without login (for product search) |
 | `20261203100000_cart_and_activity.sql` | Cart actions (add, remove, mark bought with partial purchases) and activity logging for items added or removed |
+| `20261203110000_mobile_match.sql` | Invites match mobile numbers however they were typed (last 10 digits); one member per number in a home |
 
 The rules follow "OneCart360 — Product Requirements & Design (v1)".
 The old `onecart360` project (us-east-1) still serves the live site until the switchover in Phase 2.
