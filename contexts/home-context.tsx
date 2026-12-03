@@ -8,6 +8,9 @@ export interface Home {
   name: string
   address: string | null
   pincode: string | null
+  lat: number | null
+  lng: number | null
+  recurringPausedUntil: string | null
   ownerId: string
 }
 
@@ -25,6 +28,8 @@ interface HomeContextType {
   canPlaceOrders: boolean
   isAdmin: boolean
   isLoading: boolean
+  /** Set when this account was deleted and can still be restored. */
+  accountDeletedAt: string | null
   selectHome: (id: string) => void
   createHome: (input: HomeInput) => Promise<Home>
   reloadHomes: () => Promise<void>
@@ -55,14 +60,15 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [orderHomes, setOrderHomes] = useState<Set<string>>(new Set())
   const [isAdmin, setIsAdmin] = useState(false)
+  const [accountDeletedAt, setAccountDeletedAt] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   const load = useCallback(async (uid: string) => {
     const supabase = createClient()
-    const [homesRes, membersRes, adminRes] = await Promise.all([
+    const [homesRes, membersRes, adminRes, profileRes] = await Promise.all([
       supabase
         .from("homes")
-        .select("id, name, address, pincode, owner_id")
+        .select("id, name, address, pincode, lat, lng, recurring_paused_until, owner_id")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
@@ -71,13 +77,18 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         .eq("user_id", uid)
         .eq("status", "active"),
       supabase.from("app_admins").select("user_id").eq("user_id", uid).maybeSingle(),
+      supabase.from("profiles").select("deleted_at").eq("id", uid).maybeSingle(),
     ])
+    setAccountDeletedAt((profileRes.data?.deleted_at as string | null) ?? null)
 
     const list: Home[] = (homesRes.data ?? []).map((h) => ({
       id: h.id as string,
       name: h.name as string,
       address: (h.address as string | null) ?? null,
       pincode: (h.pincode as string | null) ?? null,
+      lat: h.lat == null ? null : Number(h.lat),
+      lng: h.lng == null ? null : Number(h.lng),
+      recurringPausedUntil: (h.recurring_paused_until as string | null) ?? null,
       ownerId: h.owner_id as string,
     }))
     setHomes(list)
@@ -111,6 +122,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
           setHomes([])
           setCurrentId(null)
           setIsAdmin(false)
+          setAccountDeletedAt(null)
           setIsLoading(false)
         }
       }, 0)
@@ -147,6 +159,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         name: data.name as string,
         address: (data.address as string | null) ?? null,
         pincode: (data.pincode as string | null) ?? null,
+        lat: null,
+        lng: null,
+        recurringPausedUntil: null,
         ownerId: data.owner_id as string,
       }
       await load(userId)
@@ -170,6 +185,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         canPlaceOrders,
         isAdmin,
         isLoading,
+        accountDeletedAt,
         selectHome,
         createHome,
         reloadHomes,

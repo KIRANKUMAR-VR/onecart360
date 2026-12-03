@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { getPendingInvite } from "@/lib/pending-invite"
+import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
 import Image from "next/image"
 import {
@@ -157,7 +158,7 @@ function SkeletonCard() {
 
 export default function Dashboard() {
   const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading, error } = useItems()
-  const { homes, userId, isLoading: homesLoading } = useHome()
+  const { homes, userId, accountDeletedAt, isLoading: homesLoading } = useHome()
   const router = useRouter()
 
   // Opened a family invite before having an account? Take them back to it.
@@ -201,6 +202,10 @@ export default function Dashboard() {
     ...(expiringCount ? [{ label: `Expiring (${expiringCount})`, value: "expiring" as FilterType }] : []),
     { label: "In stock", value: "in-stock" },
   ]
+
+  if (!homesLoading && accountDeletedAt) {
+    return <RestoreAccount deletedAt={accountDeletedAt} />
+  }
 
   if (!homesLoading && homes.length === 0) {
     return <NoHomeYet />
@@ -470,6 +475,48 @@ export default function Dashboard() {
 
       {/* ── Item details ── */}
       <ItemSheet item={openItem} onClose={() => setOpenItemId(null)} />
+    </main>
+  )
+}
+
+function RestoreAccount({ deletedAt }: { deletedAt: string }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const removeOn = new Date(new Date(deletedAt).getTime() + 30 * 86_400_000)
+    .toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+
+  const restore = async () => {
+    try {
+      setBusy(true)
+      setError(null)
+      const { error } = await createClient().rpc("restore_my_account")
+      if (error) throw error
+      window.location.assign("/")
+    } catch (err) {
+      setError(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Could not restore the account")
+      setBusy(false)
+    }
+  }
+
+  const logOut = async () => {
+    await createClient().auth.signOut()
+    window.location.assign("/")
+  }
+
+  return (
+    <main className="min-h-screen flex items-center justify-center px-4">
+      <div className="max-w-sm w-full text-center flex flex-col items-center gap-4">
+        <Image src="/logo.png" alt="OneCart360" width={64} height={64} className="h-16 w-16" />
+        <h1 className="text-2xl font-bold">Welcome back</h1>
+        <p className="text-sm text-muted-foreground">
+          You deleted your account. It will be removed for good on {removeOn}. Restore it to keep using OneCart360.
+        </p>
+        <Button className="w-full" onClick={restore} disabled={busy}>
+          {busy ? "Restoring…" : "Restore my account"}
+        </Button>
+        <Button variant="ghost" className="w-full" onClick={logOut} disabled={busy}>Log out</Button>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </div>
     </main>
   )
 }

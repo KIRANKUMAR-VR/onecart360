@@ -51,6 +51,8 @@ export async function GET(request: NextRequest) {
         category: cat?.name ?? "Uncategorized",
         unit: p.unit,
         quantity: p.default_target ?? 1,
+        low_level: p.default_low,
+        target_level: p.default_target,
       }
     })
     return NextResponse.json(results)
