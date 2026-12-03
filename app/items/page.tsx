@@ -13,13 +13,20 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty"
 import type { PantryItemData } from "@/components/pantry-item"
-import { EditQuantityDialog } from "@/components/edit-quantity-dialog"
+import { ItemSheet } from "@/components/item-sheet"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { formatQuantity } from "@/lib/catalogue"
 
 export default function ItemsPage() {
   const { items, addItem, addItems, updateItem, deleteItem, isLoading, error } = useItems()
   const [editingItem, setEditingItem] = useState<PantryItemData | null>(null)
-  const [editModalItem, setEditModalItem] = useState<PantryItemData | null>(null)
-  const [isUpdatingQty, setIsUpdatingQty] = useState(false)
+  const [openItemId, setOpenItemId] = useState<string | null>(null)
+  const openItem = openItemId ? items.find((i) => i.id === openItemId) ?? null : null
+  const [confirmDelete, setConfirmDelete] = useState<PantryItemData | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
   const handleAddOrUpdate = async (name: string, quantity: number, unit: string, category: string, productId?: string) => {
@@ -38,22 +45,8 @@ export default function ItemsPage() {
   }
 
   const handleEdit = (item: PantryItemData) => {
-    setEditModalItem(item)
+    setOpenItemId(item.id)
     setApiError(null)
-  }
-
-  const handleSaveQty = async (newQuantity: number) => {
-    if (!editModalItem) return
-    try {
-      setIsUpdatingQty(true)
-      await updateItem(editModalItem.id, editModalItem.name, newQuantity, editModalItem.unit, editModalItem.category)
-      setEditModalItem(null)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to update item'
-      setApiError(message)
-    } finally {
-      setIsUpdatingQty(false)
-    }
   }
 
   const handleCancelEdit = () => {
@@ -61,17 +54,20 @@ export default function ItemsPage() {
     setApiError(null)
   }
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async () => {
+    if (!confirmDelete) return
+    const id = confirmDelete.id
     try {
       setApiError(null)
+      setIsDeleting(true)
       await deleteItem(id)
-      if (editingItem?.id === id) {
-        setEditingItem(null)
-      }
+      if (editingItem?.id === id) setEditingItem(null)
+      setConfirmDelete(null)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete item'
-      setApiError(message)
-      console.log('[v0] Delete error:', message)
+      setApiError(err instanceof Error ? err.message : 'Failed to delete item')
+      setConfirmDelete(null)
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -175,11 +171,11 @@ export default function ItemsPage() {
                             {item.category}
                           </Badge>
                           <Badge variant="secondary">
-                            {item.quantity} {item.unit}
+                            {formatQuantity(item.quantity)} {item.unit}
                           </Badge>
-                          {item.quantity <= 1 && (
-                            <Badge variant="destructive" className="text-xs">
-                              Low Stock
+                          {!item.inStock && (
+                            <Badge variant="outline" className="text-xs border-yellow-300 bg-yellow-50 text-yellow-800">
+                              {item.quantity <= 0 ? "Finished" : "Running low"}
                             </Badge>
                           )}
                         </div>
@@ -197,7 +193,7 @@ export default function ItemsPage() {
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => handleDelete(item.id)}
+                          onClick={() => setConfirmDelete(item)}
                         >
                           Delete
                         </Button>
@@ -211,13 +207,28 @@ export default function ItemsPage() {
         </section>
       </div>
 
-      <EditQuantityDialog
-        item={editModalItem}
-        isOpen={editModalItem !== null}
-        onClose={() => setEditModalItem(null)}
-        onSave={handleSaveQty}
-        isLoading={isUpdatingQty}
-      />
+      <ItemSheet item={openItem} onClose={() => setOpenItemId(null)} />
+
+      <AlertDialog open={confirmDelete !== null} onOpenChange={(open) => !open && !isDeleting && setConfirmDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {confirmDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It will be removed for everyone in this home, along with its place in the cart and any regular schedule. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); void handleDelete() }}
+              disabled={isDeleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isDeleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   )
 }

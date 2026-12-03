@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { Eye, EyeOff, CheckCircle2, XCircle, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -56,6 +56,12 @@ export default function Page() {
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [emailSendFailure, setEmailSendFailure] = useState(false)
+  // Keep ?next= (for example an invite) on the links to login.
+  const [loginHref, setLoginHref] = useState('/auth/login')
+  useEffect(() => {
+    const n = safeNextPath('')
+    if (n) setLoginHref(`/auth/login?next=${encodeURIComponent(n)}`)
+  }, [])
   const [createdEmail, setCreatedEmail] = useState('')
   const router = useRouter()
 
@@ -149,7 +155,8 @@ export default function Page() {
       }
 
       setSuccess(true)
-      setTimeout(() => router.push('/auth/sign-up-success'), 1500)
+      const nextPath = safeNextPath('')
+      setTimeout(() => router.push(nextPath ? `/auth/sign-up-success?next=${encodeURIComponent(nextPath)}` : '/auth/sign-up-success'), 1500)
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'An unexpected error occurred. Please try again.'
@@ -192,7 +199,7 @@ export default function Page() {
                 )}
               </div>
               <Button asChild className="w-full h-11 text-base font-semibold">
-                <Link href="/auth/login">Go to Login</Link>
+                <Link href={loginHref}>Go to Login</Link>
               </Button>
             </div>
           ) : (
@@ -469,7 +476,7 @@ export default function Page() {
 
               <p className="mt-5 text-center text-sm text-muted-foreground">
                 Already have an account?{' '}
-                <Link href="/auth/login" className="text-primary font-medium underline underline-offset-4 hover:opacity-80">
+                <Link href={loginHref} className="text-primary font-medium underline underline-offset-4 hover:opacity-80">
                   Log In
                 </Link>
               </p>

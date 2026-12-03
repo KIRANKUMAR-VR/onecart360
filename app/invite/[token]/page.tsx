@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
+import { clearPendingInvite, savePendingInvite } from "@/lib/pending-invite"
 
 interface InviteInfo {
   home_name: string
@@ -22,6 +23,13 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
   const next = encodeURIComponent(`/invite/${token}`)
+
+  // Signed out: remember this invite so sign-up and login bring them back here.
+  useEffect(() => {
+    if (isLoading) return
+    if (userId) clearPendingInvite()
+    else savePendingInvite(token)
+  }, [isLoading, userId, token])
 
   useEffect(() => {
     if (!userId) return
@@ -71,7 +79,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               <Link href={`/auth/sign-up?next=${next}`}>Sign up</Link>
             </Button>
             <p className="text-xs text-muted-foreground">
-              New here? After confirming your email, open this invite link again.
+              New here? Sign up, confirm your email, then log in — you&apos;ll come straight back here to join.
             </p>
           </>
         ) : info ? (

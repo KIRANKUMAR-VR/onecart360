@@ -65,6 +65,56 @@ function describe(r: Row): { icon: typeof Plus; text: string; tone: string } {
   }
 }
 
+// Several of the same action by the same person close together (for example
+// ticking 30 items in the starter checklist) are shown as one line.
+const GROUPABLE: Record<string, { verb: string; icon: typeof Plus; tone: string }> = {
+  item_added: { verb: "added", icon: PackagePlus, tone: "bg-emerald-50 text-emerald-700" },
+  item_removed: { verb: "deleted", icon: PackageX, tone: "bg-red-50 text-red-700" },
+  cart_added: { verb: "put in the cart", icon: ShoppingCart, tone: "bg-primary/10 text-primary" },
+  cart_removed: { verb: "took out of the cart", icon: X, tone: "bg-muted text-muted-foreground" },
+  quantity_changed: { verb: "updated the stock of", icon: Pencil, tone: "bg-sky-50 text-sky-700" },
+  quantity_set: { verb: "updated the stock of", icon: Pencil, tone: "bg-sky-50 text-sky-700" },
+}
+const GROUP_WINDOW_MS = 10 * 60 * 1000
+
+interface Entry {
+  key: string
+  first: Row
+  rows: Row[]
+}
+
+function groupRows(rows: Row[]): Entry[] {
+  const out: Entry[] = []
+  for (const r of rows) {
+    const last = out[out.length - 1]
+    const kind = (a: string) => (a === "quantity_set" ? "quantity_changed" : a)
+    if (
+      last &&
+      GROUPABLE[r.action] &&
+      kind(last.first.action) === kind(r.action) &&
+      last.first.user_id === r.user_id &&
+      Math.abs(new Date(last.rows[last.rows.length - 1].created_at).getTime() - new Date(r.created_at).getTime()) <= GROUP_WINDOW_MS &&
+      dayLabel(last.first.created_at) === dayLabel(r.created_at)
+    ) {
+      last.rows.push(r)
+    } else {
+      out.push({ key: String(r.id), first: r, rows: [r] })
+    }
+  }
+  return out
+}
+
+function nameOf(r: Row): string {
+  const n = r.details?.name
+  return typeof n === "string" ? n : "an item"
+}
+
+function listNames(names: string[]): string {
+  const unique = Array.from(new Set(names))
+  if (unique.length <= 3) return unique.join(", ")
+  return `${unique.slice(0, 3).join(", ")} and ${unique.length - 3} more`
+}
+
 function dayLabel(iso: string): string {
   const d = new Date(iso)
   const today = new Date()
@@ -127,13 +177,15 @@ export default function ActivityPage() {
   const who = (r: Row) =>
     r.user_id === null ? "OneCart360" : r.user_id === userId ? "You" : names.get(r.user_id) ?? "A family member"
 
-  // Group by day.
-  const groups: { day: string; rows: Row[] }[] = []
-  for (const r of rows) {
-    const day = dayLabel(r.created_at)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+
+  // Group by day, then join runs of the same action.
+  const groups: { day: string; entries: Entry[] }[] = []
+  for (const e of groupRows(rows)) {
+    const day = dayLabel(e.first.created_at)
     const last = groups[groups.length - 1]
-    if (last && last.day === day) last.rows.push(r)
-    else groups.push({ day, rows: [r] })
+    if (last && last.day === day) last.entries.push(e)
+    else groups.push({ day, entries: [e] })
   }
 
   return (
@@ -171,18 +223,49 @@ export default function ActivityPage() {
               <section key={g.day}>
                 <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.day}</h2>
                 <ul className="flex flex-col gap-1.5">
-                  {g.rows.map((r) => {
-                    const info = describe(r)
+                  {g.entries.map((e) => {
+                    const r = e.first
+                    const many = e.rows.length > 1
+                    const grouped = many ? GROUPABLE[r.action] : undefined
+                    const info = grouped
+                      ? { icon: grouped.icon, tone: grouped.tone, text: `${grouped.verb} ${new Set(e.rows.map(nameOf)).size} items: ${listNames(e.rows.map(nameOf))}` }
+                      : describe(r)
+                    const open = expanded.has(e.key)
+                    // Rows are newest first: show the time span oldest → newest.
+                    const t = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })
+                    const start = t(e.rows[e.rows.length - 1].created_at)
+                    const end = t(r.created_at)
                     return (
-                      <li key={r.id} className="flex items-start gap-3 rounded-xl border border-border/50 bg-card px-3 py-2.5">
+                      <li key={e.key} className="flex items-start gap-3 rounded-xl border border-border/50 bg-card px-3 py-2.5">
                         <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${info.tone}`}>
                           <info.icon className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0 flex-1 text-sm">
                           <p className="leading-5"><span className="font-semibold">{who(r)}</span> {info.text}</p>
                           <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {new Date(r.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+                            {many && start !== end ? `${start} – ${end}` : end}
+                            {grouped && (
+                              <>
+                                {" · "}
+                                <button
+                                  className="font-medium text-primary"
+                                  onClick={() => setExpanded((prev) => {
+                                    const next = new Set(prev)
+                                    if (next.has(e.key)) next.delete(e.key)
+                                    else next.add(e.key)
+                                    return next
+                                  })}
+                                >
+                                  {open ? "Hide details" : "Show all"}
+                                </button>
+                              </>
+                            )}
                           </p>
+                          {grouped && open && (
+                            <ul className="mt-2 flex flex-col gap-1 border-l-2 border-border pl-3 text-xs text-muted-foreground">
+                              {e.rows.map((row) => <li key={row.id}>{describe(row).text}</li>)}
+                            </ul>
+                          )}
                         </div>
                       </li>
                     )

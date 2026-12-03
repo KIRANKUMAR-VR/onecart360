@@ -27,7 +27,9 @@ const sections = [
         <div>
           <h3 className="font-semibold text-foreground mb-2">b. Usage Data</h3>
           <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-            <li>Items added and managed within the app</li>
+            <li>Your home&apos;s name, and its address and pincode if you add them</li>
+            <li>Family members you add: their names, and their mobile number or email if you enter them</li>
+            <li>Items, stock levels, expiry dates, shopping cart and purchases recorded in the app</li>
             <li>App usage patterns and feature interactions</li>
             <li>Device and browser information</li>
           </ul>
@@ -44,7 +46,8 @@ const sections = [
         <ul className="list-disc list-inside space-y-1 text-muted-foreground">
           <li>Provide and continuously improve our services</li>
           <li>Manage your account and authenticate your identity</li>
-          <li>Send notifications such as low-stock alerts and updates</li>
+          <li>Share your home&apos;s stock list and shopping cart with the family members you invite</li>
+          <li>Send account emails, such as sign-up confirmation and password reset (we do not send alerts or marketing messages)</li>
           <li>Enhance and personalise your user experience</li>
           <li>Analyse usage trends to improve app functionality</li>
         </ul>
