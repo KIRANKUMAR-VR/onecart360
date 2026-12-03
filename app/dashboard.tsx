@@ -541,6 +541,10 @@ function NoHomeYet() {
         <p className="text-xs text-muted-foreground">
           Invited by family? Open the invite link they sent you to join their home.
         </p>
+        <p className="text-xs text-muted-foreground">
+          Run a kirana or grocery store?{" "}
+          <Link href="/store" className="font-semibold text-primary underline-offset-4 hover:underline">Join as a store</Link>
+        </p>
       </div>
     </main>
   )

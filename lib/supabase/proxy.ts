@@ -77,7 +77,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/landing') ||
     pathname === '/privacy-policy' ||
     pathname === '/terms-and-conditions'
-  const protectedPaths = ['/items', '/dashboard', '/family', '/homes', '/admin', '/profile', '/cart', '/activity', '/purchases']
+  const protectedPaths = ['/items', '/dashboard', '/family', '/homes', '/admin', '/profile', '/cart', '/activity', '/purchases', '/store', '/stores']
   const isProtectedPath = protectedPaths.some(path =>
     pathname === path || pathname.startsWith(path + '/')
   )
@@ -86,6 +86,9 @@ export async function updateSession(request: NextRequest) {
   if (!isApiRoute && !isAuthRoute && !isPublicRoute && isProtectedPath && !user) {
     const url = request.nextUrl.clone()
     url.pathname = '/auth/login'
+    // Come back to the page they were opening after logging in.
+    url.search = ''
+    url.searchParams.set('next', pathname + request.nextUrl.search)
     return NextResponse.redirect(url)
   }
 

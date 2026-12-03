@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { AdminStores } from "@/components/admin-stores"
 
 const FREQUENCIES = [
   { value: "none", label: "Not recurring" },
@@ -203,7 +204,7 @@ export default function AdminPage() {
           </Button>
           <div>
             <h1 className="text-xl font-semibold">Admin</h1>
-            <p className="text-sm text-muted-foreground">Master product list</p>
+            <p className="text-sm text-muted-foreground">Products and stores</p>
           </div>
         </div>
       </header>
@@ -213,11 +214,16 @@ export default function AdminPage() {
         {message && <p className="text-sm text-primary bg-primary/10 border border-primary/30 rounded-md p-3">{message}</p>}
 
         <Tabs defaultValue="products">
-          <TabsList className="grid grid-cols-3 w-full">
+          <TabsList className="grid grid-cols-4 w-full">
             <TabsTrigger value="products">Products</TabsTrigger>
-            <TabsTrigger value="add">Add product</TabsTrigger>
-            <TabsTrigger value="requests">Popular free text</TabsTrigger>
+            <TabsTrigger value="add">Add</TabsTrigger>
+            <TabsTrigger value="requests">Free text</TabsTrigger>
+            <TabsTrigger value="stores">Stores</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="stores" className="pt-3">
+            <AdminStores />
+          </TabsContent>
 
           <TabsContent value="products" className="flex flex-col gap-3 pt-3">
             <form

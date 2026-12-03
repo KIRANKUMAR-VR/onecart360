@@ -1,6 +1,6 @@
 'use client'
 
-import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings } from 'lucide-react'
+import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store } from 'lucide-react'
 import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -73,6 +73,15 @@ export function DashboardMenu() {
           </Link>
 
           <Link
+            href="/stores"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Store className="h-5 w-5 text-primary" />
+            <span className="font-medium">Stores near you</span>
+          </Link>
+
+          <Link
             href="/activity"
             onClick={() => setOpen(false)}
             className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
@@ -128,6 +137,15 @@ export function DashboardMenu() {
             <span className="font-medium">Profile</span>
           </Link>
           
+          <Link
+            href="/store"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Store className="h-5 w-5 text-primary" />
+            <span className="font-medium">My store (for shop owners)</span>
+          </Link>
+
           <a
             href="mailto:support@onecart360.com"
             className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-muted-foreground text-sm"
