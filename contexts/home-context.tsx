@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { clearOfflineData, isNetworkError, readCache, writeCache } from "@/lib/offline"
 
 export interface Home {
   id: string
@@ -79,6 +80,21 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       supabase.from("app_admins").select("user_id").eq("user_id", uid).maybeSingle(),
       supabase.from("profiles").select("deleted_at").eq("id", uid).maybeSingle(),
     ])
+
+    // No signal: use the copy saved last time this phone was online.
+    type Saved = { homes: Home[]; orderHomes: string[]; isAdmin: boolean }
+    if (homesRes.error && isNetworkError(homesRes.error)) {
+      const saved = readCache<Saved>(`homes.${uid}`)
+      if (saved) {
+        setHomes(saved.homes)
+        setOrderHomes(new Set(saved.orderHomes))
+        setIsAdmin(saved.isAdmin)
+        const storedId = readStoredHomeId()
+        const pick = saved.homes.find((h) => h.id === storedId) ?? saved.homes[0] ?? null
+        setCurrentId(pick ? pick.id : null)
+      }
+      return
+    }
     setAccountDeletedAt((profileRes.data?.deleted_at as string | null) ?? null)
 
     const list: Home[] = (homesRes.data ?? []).map((h) => ({
@@ -100,6 +116,11 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       ),
     )
     setIsAdmin(Boolean(adminRes.data))
+    writeCache(`homes.${uid}`, {
+      homes: list,
+      orderHomes: (membersRes.data ?? []).filter((m) => m.can_place_orders).map((m) => m.home_id as string),
+      isAdmin: Boolean(adminRes.data),
+    })
 
     const stored = readStoredHomeId()
     const chosen = list.find((h) => h.id === stored) ?? list[0] ?? null
@@ -110,8 +131,10 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     const supabase = createClient()
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       const uid = session?.user?.id ?? null
+      // Logged out: forget this phone's offline copy and any unsent changes.
+      if (event === "SIGNED_OUT") clearOfflineData()
       setUserId(uid)
       // Defer database calls: awaiting Supabase inside this callback can deadlock the client.
       setTimeout(() => {
