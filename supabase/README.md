@@ -18,6 +18,7 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261203110000_mobile_match.sql` | Invites match mobile numbers however they were typed (last 10 digits); one member per number in a home |
 | `20261203120000_phase4_accounts.sql` | One account per mobile number; sign-in by mobile (server-only email lookup); delete and restore my account |
 | `20261203130000_realtime_live_updates.sql` | Live updates: stock, cart and regular items are published to Supabase Realtime |
+| `20261203140000_record_shopping.sql` | Record shopping done without the cart: partly bought cart lines stay, no future dates, activity lists the items |
 
 The rules follow "OneCart360 — Product Requirements & Design (v1)".
 The live site uses the Mumbai project (`onecart360-mumbai`). The old `onecart360` project (us-east-1) is paused and due to be deleted.
