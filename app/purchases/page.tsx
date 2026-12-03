@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Receipt } from "lucide-react"
+import { ArrowLeft, Check, Plus, Receipt } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -18,6 +18,7 @@ interface Purchase {
   id: string
   total: number | string | null
   entered_by: string | null
+  purchased_on: string
   created_at: string
   purchase_lines: Line[]
 }
@@ -27,9 +28,14 @@ const PAGE = 30
 const rupees = (n: number) =>
   `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
-function monthKey(iso: string) {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+// Shopping date (YYYY-MM-DD) → month key.
+function monthKey(day: string) {
+  return day.slice(0, 7)
+}
+
+function localDate(day: string) {
+  const [y, m, d] = day.slice(0, 10).split("-").map(Number)
+  return new Date(y, m - 1, d)
 }
 
 function monthLabel(key: string) {
@@ -46,8 +52,18 @@ export default function PurchasesPage() {
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Set<string>>(new Set())
+  const [recorded, setRecorded] = useState(false)
 
-  const load = useCallback(async (before?: string) => {
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("recorded") === "1") {
+      setRecorded(true)
+      window.history.replaceState(null, "", "/purchases")
+      const t = setTimeout(() => setRecorded(false), 4000)
+      return () => clearTimeout(t)
+    }
+  }, [])
+
+  const load = useCallback(async (offset = 0) => {
     if (!homeId) {
       setRows([])
       setLoading(false)
@@ -59,18 +75,18 @@ export default function PurchasesPage() {
       const supabase = createClient()
       let q = supabase
         .from("purchases")
-        .select("id, total, entered_by, created_at, purchase_lines(name, quantity, unit)")
+        .select("id, total, entered_by, purchased_on, created_at, purchase_lines(name, quantity, unit)")
         .eq("home_id", homeId)
+        .order("purchased_on", { ascending: false })
         .order("created_at", { ascending: false })
-        .limit(PAGE)
-      if (before) q = q.lt("created_at", before)
+        .range(offset, offset + PAGE - 1)
       const [res, mem] = await Promise.all([
         q,
-        before ? Promise.resolve(null) : supabase.from("home_members").select("user_id, name").eq("home_id", homeId),
+        offset ? Promise.resolve(null) : supabase.from("home_members").select("user_id, name").eq("home_id", homeId),
       ])
       if (res.error) throw res.error
       const data = (res.data ?? []) as Purchase[]
-      setRows((prev) => (before ? [...prev, ...data] : data))
+      setRows((prev) => (offset ? [...prev, ...data] : data))
       setMore(data.length === PAGE)
       if (mem && !mem.error) {
         setNames(new Map(((mem.data ?? []) as { user_id: string | null; name: string }[])
@@ -92,7 +108,7 @@ export default function PurchasesPage() {
   // Group by month, with the month's spend (only purchases where a total was entered).
   const months: { key: string; items: Purchase[]; spent: number; withTotal: number }[] = []
   for (const p of rows) {
-    const key = monthKey(p.created_at)
+    const key = monthKey(p.purchased_on)
     let m = months[months.length - 1]
     if (!m || m.key !== key) {
       m = { key, items: [], spent: 0, withTotal: 0 }
@@ -120,14 +136,22 @@ export default function PurchasesPage() {
           <Button asChild variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Back to home">
             <Link href="/"><ArrowLeft className="h-5 w-5" /></Link>
           </Button>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold leading-tight">Purchase history</h1>
             {currentHome && <p className="truncate text-xs text-muted-foreground">{currentHome.name}</p>}
           </div>
+          <Button asChild size="sm" className="h-9 shrink-0">
+            <Link href="/purchases/new"><Plus className="mr-1 h-4 w-4" /> Record shopping</Link>
+          </Button>
         </div>
       </header>
 
       <div className="mx-auto max-w-lg px-4 pt-4">
+        {recorded && (
+          <p className="mb-3 flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+            <Check className="h-4 w-4" /> Shopping saved — stock updated
+          </p>
+        )}
         {error && <p className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
         {loading && rows.length === 0 ? (
@@ -141,9 +165,12 @@ export default function PurchasesPage() {
             </div>
             <p className="font-semibold">No purchases yet</p>
             <p className="max-w-xs text-sm text-muted-foreground">
-              When anyone ticks items in the cart and taps “Mark bought”, the shopping shows up here.
+              When anyone ticks items in the cart and taps “Mark bought”, or records shopping done without the cart, it shows up here.
             </p>
-            <Button asChild variant="outline"><Link href="/cart">Go to cart</Link></Button>
+            <div className="flex gap-2">
+              <Button asChild variant="outline"><Link href="/cart">Go to cart</Link></Button>
+              <Button asChild><Link href="/purchases/new">Record shopping</Link></Button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-6">
@@ -161,14 +188,17 @@ export default function PurchasesPage() {
                     const lines = p.purchase_lines ?? []
                     const expanded = open.has(p.id)
                     const shown = expanded ? lines : lines.slice(0, 4)
-                    const d = new Date(p.created_at)
+                    const d = localDate(p.purchased_on)
+                    const sameDay = p.created_at.slice(0, 10) === p.purchased_on
                     return (
                       <li key={p.id} className="rounded-xl border border-border/60 bg-card p-3 shadow-sm">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-sm font-semibold">
                               {d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
-                              <span className="font-normal text-muted-foreground"> · {d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>
+                              {sameDay && (
+                                <span className="font-normal text-muted-foreground"> · {new Date(p.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>
+                              )}
                             </p>
                             <p className="text-xs text-muted-foreground">
                               {who(p.entered_by)} bought {lines.length} item{lines.length === 1 ? "" : "s"}
@@ -198,7 +228,7 @@ export default function PurchasesPage() {
               </section>
             ))}
             {more && (
-              <Button variant="outline" onClick={() => load(rows[rows.length - 1]?.created_at)} disabled={loading}>
+              <Button variant="outline" onClick={() => load(rows.length)} disabled={loading}>
                 {loading ? "Loading…" : "Show older"}
               </Button>
             )}

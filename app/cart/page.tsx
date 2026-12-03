@@ -698,6 +698,11 @@ export default function CartPage() {
         )}
 
         {!(isLoading && cart.length === 0) && <QuickAdd />}
+
+        <p className="text-center text-xs text-muted-foreground">
+          Bought something that wasn&apos;t in the cart?{" "}
+          <Link href="/purchases/new" className="font-semibold text-primary underline-offset-4 hover:underline">Record shopping</Link>
+        </p>
       </div>
 
       {cart.length > 0 && (

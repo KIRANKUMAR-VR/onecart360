@@ -54,8 +54,12 @@ function describe(r: Row): { icon: typeof Plus; text: string; tone: string } {
       const total = d.total != null && d.total !== "" ? ` · ₹${n(d.total)}` : ""
       return { icon: Check, text: `bought ${list || "items"}${total}`, tone: "bg-emerald-50 text-emerald-700" }
     }
-    case "purchase_recorded":
-      return { icon: Check, text: `recorded a purchase of ${d.lines ?? "some"} items`, tone: "bg-emerald-50 text-emerald-700" }
+    case "purchase_recorded": {
+      const names = Array.isArray(d.names) ? (d.names as string[]) : []
+      const list = names.length === 0 ? `${d.lines ?? "some"} items` : names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
+      const total = d.total != null && d.total !== "" ? ` · ₹${n(d.total)}` : ""
+      return { icon: Check, text: `recorded shopping: ${list}${total}`, tone: "bg-emerald-50 text-emerald-700" }
+    }
     case "member_joined":
       return { icon: UserPlus, text: `joined the home`, tone: "bg-violet-50 text-violet-700" }
     case "owner_changed":
