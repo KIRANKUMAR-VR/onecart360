@@ -6,6 +6,8 @@ import { ItemsProvider } from '@/contexts/items-context'
 import { HomeProvider } from '@/contexts/home-context'
 import { OfflineBanner } from '@/components/offline-banner'
 import { ServiceWorker } from '@/components/service-worker'
+import { InstallPrompt } from '@/components/install-prompt'
+import Script from 'next/script'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -40,12 +42,17 @@ export default function RootLayout({
   return (
     <html lang="en" className="bg-background">
       <body className="font-sans antialiased">
+        {/* Chrome offers one-tap install very early; keep the offer for the install banner. */}
+        <Script id="oc-install-capture" strategy="beforeInteractive">
+          {`window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ocInstall=e;window.dispatchEvent(new Event('oc-install-ready'))});`}
+        </Script>
         <HomeProvider>
           <ItemsProvider>
             <OfflineBanner />
             {children}
           </ItemsProvider>
           <ServiceWorker />
+          <InstallPrompt />
         </HomeProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
         <SpeedInsights />
