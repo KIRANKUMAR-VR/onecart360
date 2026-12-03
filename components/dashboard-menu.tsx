@@ -1,6 +1,7 @@
 'use client'
 
-import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store, Send } from 'lucide-react'
+import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store, Send, Share2 } from 'lucide-react'
+import { SHARE_URL, shareApp } from '@/lib/share-app'
 import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -19,6 +20,14 @@ export function DashboardMenu() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const { isAdmin, myStore } = useHome()
+  const [shareNote, setShareNote] = useState<string | null>(null)
+
+  const handleShare = async () => {
+    const result = await shareApp()
+    if (result === 'copied') setShareNote('Link copied — paste it in any chat')
+    else if (result === 'failed') setShareNote(SHARE_URL)
+    else setShareNote(null)
+  }
 
   const handleLogout = async () => {
     const supabase = createClient()
@@ -28,7 +37,7 @@ export function DashboardMenu() {
   }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(v) => { setOpen(v); if (!v) setShareNote(null) }}>
       <SheetTrigger asChild>
         <Button
           variant="outline"
@@ -156,6 +165,17 @@ export function DashboardMenu() {
               <span className="font-medium">{myStore.status === 'approved' ? 'Switch to my store' : 'My store'}</span>
             </Link>
           )}
+
+          <button
+            onClick={handleShare}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground text-left"
+          >
+            <Share2 className="h-5 w-5 text-primary" />
+            <span className="min-w-0">
+              <span className="block font-medium">Share OneCart360</span>
+              {shareNote && <span className="block break-all text-xs text-muted-foreground">{shareNote}</span>}
+            </span>
+          </button>
 
           <a
             href="mailto:support@onecart360.com"
