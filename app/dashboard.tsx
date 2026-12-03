@@ -157,8 +157,10 @@ function SkeletonCard() {
 }
 
 export default function Dashboard() {
-  const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading, error } = useItems()
+  const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading: itemsLoading, error } = useItems()
   const { homes, userId, accountDeletedAt, isLoading: homesLoading } = useHome()
+  // Show the loading skeleton until both the home and its items are known.
+  const isLoading = itemsLoading || homesLoading
   const router = useRouter()
 
   // Opened a family invite before having an account? Take them back to it.

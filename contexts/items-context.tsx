@@ -378,6 +378,24 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       setIsLoading(false)
       return
     }
+    const loadSaved = (): boolean => {
+      const saved = readCache<SavedHome>(`home.${homeId}`)
+      if (!saved || homeRef.current !== homeId) return false
+      catRef.current = saved.categories
+      setCategoryRows(saved.categories)
+      setItems(saved.items)
+      setCartRows(saved.cart)
+      setRecurringRows(saved.recurring)
+      loadedHomeRef.current = homeId
+      setError(null)
+      return true
+    }
+    // No signal: show the saved copy straight away instead of waiting for requests to fail.
+    if (isOffline()) {
+      if (!loadSaved()) setError("You're offline and this home hasn't been opened on this phone yet.")
+      setIsLoading(false)
+      return
+    }
     try {
       setIsLoading(true)
       setError(null)
@@ -416,19 +434,8 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       loadedHomeRef.current = homeId
     } catch (err) {
       if (isNetworkError(err)) {
-        // No signal: show the copy saved the last time this home was loaded.
-        const saved = readCache<SavedHome>(`home.${homeId}`)
-        if (saved && homeRef.current === homeId) {
-          catRef.current = saved.categories
-          setCategoryRows(saved.categories)
-          setItems(saved.items)
-          setCartRows(saved.cart)
-          setRecurringRows(saved.recurring)
-          loadedHomeRef.current = homeId
-          setError(null)
-        } else {
-          setError("You're offline and this home hasn't been opened on this phone yet.")
-        }
+        // Signal dropped during loading: show the saved copy.
+        if (!loadSaved()) setError("You're offline and this home hasn't been opened on this phone yet.")
       } else {
         setError(messageOf(err, "Failed to load items"))
       }
@@ -533,9 +540,19 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchAll])
 
+  // Back online: send what was changed offline, then load the latest.
+  const wasOnline = useRef(true)
   useEffect(() => {
-    if (isOnline) void syncOutbox()
-  }, [isOnline, syncOutbox])
+    if (!isOnline) {
+      wasOnline.current = false
+      return
+    }
+    const reconnected = !wasOnline.current
+    wasOnline.current = true
+    void syncOutbox().then(() => {
+      if (reconnected) void fetchAll()
+    })
+  }, [isOnline, syncOutbox, fetchAll])
 
   /** Queue a change made offline and show it straight away. */
   const queueOffline = (op: QueuedOp) => {
