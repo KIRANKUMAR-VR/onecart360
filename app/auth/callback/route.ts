@@ -23,7 +23,10 @@ export async function GET(request: NextRequest) {
   const code      = searchParams.get('code')
   const tokenHash = searchParams.get('token_hash')
   const type      = searchParams.get('type')
-  const next      = searchParams.get('next') ?? '/dashboard'
+  const rawNext   = searchParams.get('next') ?? '/'
+  // Only paths on this site.
+  const next      = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/'
+  const loginAfterConfirm = `${origin}/auth/login?confirmed=1${next !== '/' ? `&next=${encodeURIComponent(next)}` : ''}`
 
   // ── token_hash / OTP flow ─────────────────────────────────────────────────
   if (tokenHash) {
@@ -39,11 +42,14 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (error) {
-      // Link expired or already used — send to reset-password with error param
-      // (the reset-password page has better UX for this case)
-      return NextResponse.redirect(
-        `${origin}/auth/reset-password?error=invalid_token`
-      )
+      if (next === '/auth/reset-password') {
+        // Reset link expired or already used — the reset page explains this.
+        return NextResponse.redirect(`${origin}/auth/reset-password?error=invalid_token`)
+      }
+      // Sign-up confirmation opened in a different browser or app than the one
+      // used to sign up: the email is confirmed, but the session can't be
+      // created here. Ask them to log in, keeping where they were going.
+      return NextResponse.redirect(loginAfterConfirm)
     }
 
     // Redirect to wherever `next` says — for password reset this is
@@ -57,6 +63,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${origin}/auth/reset-password?error=invalid_token`)
     }
     return NextResponse.redirect(`${origin}/auth/error`)
+  }
+
+  if (next !== '/auth/reset-password') {
+    return NextResponse.redirect(loginAfterConfirm)
   }
 
   // ── Implicit flow (#access_token=...&type=recovery) ───────────────────────

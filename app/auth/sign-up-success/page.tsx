@@ -1,11 +1,20 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+
 import Link from 'next/link'
 import Image from 'next/image'
 import { CheckCircle2, Mail, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { safeNextPath } from '@/lib/safe-next'
 
 export default function SignUpSuccessPage() {
+  // Where to go after logging in (for example a family invite).
+  const [next, setNext] = useState('')
+  useEffect(() => setNext(safeNextPath('')), [])
+  const forInvite = next.startsWith('/invite/')
+  const loginHref = next ? `/auth/login?next=${encodeURIComponent(next)}` : '/auth/login'
+
   return (
     <div className="flex min-h-svh w-full items-center justify-center bg-background p-4 md:p-10">
       <div className="w-full max-w-sm">
@@ -44,6 +53,7 @@ export default function SignUpSuccessPage() {
                 <p className="text-sm font-medium text-foreground">Check your inbox</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Click the confirmation link in the email we sent you. Check your spam folder if you don&apos;t see it within a few minutes.
+                  {forInvite && ' After you confirm and log in, you\'ll be taken straight to your family\'s home.'}
                 </p>
               </div>
             </div>
@@ -53,7 +63,7 @@ export default function SignUpSuccessPage() {
               {[
                 'Confirm your email address',
                 'Log in to your account',
-                'Start managing your pantry',
+                forInvite ? 'Join your family\'s home' : 'Set up your home',
               ].map((step, i) => (
                 <div key={step} className="flex items-center gap-3">
                   <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
@@ -66,7 +76,7 @@ export default function SignUpSuccessPage() {
 
             {/* CTA */}
             <Button asChild className="w-full h-11 text-base font-semibold">
-              <Link href="/auth/login">
+              <Link href={loginHref}>
                 Go to Login
                 <ArrowRight className="h-4 w-4 ml-2" />
               </Link>
@@ -74,7 +84,7 @@ export default function SignUpSuccessPage() {
 
             <p className="text-xs text-muted-foreground">
               Didn&apos;t receive the email?{' '}
-              <Link href="/auth/sign-up" className="text-primary underline underline-offset-2 hover:opacity-80">
+              <Link href={next ? `/auth/sign-up?next=${encodeURIComponent(next)}` : '/auth/sign-up'} className="text-primary underline underline-offset-2 hover:opacity-80">
                 Try signing up again
               </Link>
             </p>

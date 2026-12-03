@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import { getPendingInvite } from "@/lib/pending-invite"
 import Link from "next/link"
 import Image from "next/image"
 import {
@@ -155,7 +157,15 @@ function SkeletonCard() {
 
 export default function Dashboard() {
   const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading, error } = useItems()
-  const { homes, isLoading: homesLoading } = useHome()
+  const { homes, userId, isLoading: homesLoading } = useHome()
+  const router = useRouter()
+
+  // Opened a family invite before having an account? Take them back to it.
+  useEffect(() => {
+    if (!userId) return
+    const token = getPendingInvite()
+    if (token) router.replace(`/invite/${token}`)
+  }, [userId, router])
   const isMobile = useIsMobile()
   const [stockInOpen, setStockInOpen] = useState(true)
   const [stockOutOpen, setStockOutOpen] = useState(true)

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useItems, type RecurringInput } from "@/contexts/items-context"
-import { FREQUENCIES, expiryLabel, expiryState, formatQuantity, stepFor, todayIST } from "@/lib/catalogue"
+import { FREQUENCIES, UNITS, expiryLabel, expiryState, formatQuantity, normaliseUnit, stepFor, todayIST } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
 import { cn } from "@/lib/utils"
 
@@ -30,10 +30,13 @@ function formatDate(d: string): string {
 }
 
 export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onClose: () => void }) {
-  const { cartByItem, recurringByItem, setQuantity, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
+  const { cartByItem, recurringByItem, categories, setQuantity, updateItem, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
   const rule = item ? recurringByItem.get(item.id) : undefined
   const cartLine = item ? cartByItem.get(item.id) : undefined
 
+  const [name, setName] = useState("")
+  const [category, setCategory] = useState("")
+  const [unitValue, setUnitValue] = useState("pcs")
   const [qty, setQty] = useState("")
   const [low, setLow] = useState("")
   const [target, setTarget] = useState("")
@@ -52,6 +55,9 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   // Load the item's values each time a different item is opened.
   useEffect(() => {
     if (!item) return
+    setName(item.name)
+    setCategory(item.category)
+    setUnitValue(normaliseUnit(item.unit))
     setQty(formatQuantity(item.quantity))
     setLow(item.lowLevel != null ? formatQuantity(item.lowLevel) : "")
     setTarget(item.targetLevel != null ? formatQuantity(item.targetLevel) : "")
@@ -68,7 +74,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   }, [item?.id])
 
   if (!item) return null
-  const step = stepFor(item.unit)
+  const step = stepFor(unitValue)
   const exp = expiryState(expiry || null, item.stockedAt)
   const expText = expiryLabel(exp.state, exp.daysLeft)
 
@@ -83,6 +89,8 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
     const q = parseNum(qty)
     const l = parseNum(low)
     const t = parseNum(target)
+    if (!name.trim()) return setError("Enter the item name.")
+    if (!category.trim()) return setError("Enter a category.")
     if (q === null || Number.isNaN(q)) return setError("Enter how much you have now (0 or more).")
     if (Number.isNaN(l) || Number.isNaN(t)) return setError("Levels must be numbers (0 or more).")
     if (l !== null && t !== null && t < l) return setError("Full stock should be at least the low level.")
@@ -109,7 +117,10 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       const settingsChanged =
         l !== (item.lowLevel ?? null) || t !== (item.targetLevel ?? null) || (expiry || null) !== (item.expiryDate ?? null)
       if (settingsChanged) await saveItemSettings(item.id, { lowLevel: l, targetLevel: t, expiryDate: expiry || null })
-      if (q !== item.quantity) await setQuantity(item.id, q)
+      const detailsChanged =
+        name.trim() !== item.name || category.trim() !== item.category || unitValue !== normaliseUnit(item.unit)
+      if (detailsChanged) await updateItem(item.id, name.trim(), q, unitValue, category.trim())
+      else if (q !== item.quantity) await setQuantity(item.id, q)
       const ruleChanged =
         Boolean(rule) !== regular ||
         (recurring !== null &&
@@ -153,7 +164,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
     }
   }
 
-  const unit = item.unit
+  const unit = unitValue
 
   return (
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
@@ -161,10 +172,34 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
         <div className="mx-auto w-full max-w-lg px-4">
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="pr-8">{item.name}</SheetTitle>
-            <SheetDescription>{item.category}</SheetDescription>
+            <SheetDescription>Update the item, its stock levels and how it is bought.</SheetDescription>
           </SheetHeader>
 
           <div className="flex flex-col gap-5 pb-4">
+            {/* Details */}
+            <section className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <Label htmlFor="item-name" className="text-xs">Name</Label>
+                <Input id="item-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="mt-1 h-10" />
+              </div>
+              <div>
+                <Label htmlFor="item-category" className="text-xs">Category</Label>
+                <Input id="item-category" list="item-category-list" value={category} maxLength={40} onChange={(e) => setCategory(e.target.value)} className="mt-1 h-10" />
+                <datalist id="item-category-list">
+                  {categories.map((c) => <option key={c} value={c} />)}
+                </datalist>
+              </div>
+              <div>
+                <Label className="text-xs">Unit</Label>
+                <Select value={unitValue} onValueChange={setUnitValue}>
+                  <SelectTrigger className="mt-1 h-10 w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {UNITS.map((u) => <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </section>
+
             {/* Quantity */}
             <section>
               <Label htmlFor="item-qty" className="text-sm font-semibold">How much is at home</Label>

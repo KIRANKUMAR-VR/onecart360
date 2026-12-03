@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { safeNextPath } from '@/lib/safe-next'
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { Eye, EyeOff, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -22,6 +22,15 @@ export default function Page() {
   const router = useRouter()
 
   const passwordRef = useRef<HTMLInputElement>(null)
+
+  // Arrived from the email confirmation link, and/or with an invite to return to.
+  const [confirmed, setConfirmed] = useState(false)
+  const [signUpHref, setSignUpHref] = useState('/auth/sign-up')
+  useEffect(() => {
+    setConfirmed(new URLSearchParams(window.location.search).get('confirmed') === '1')
+    const n = safeNextPath('')
+    if (n) setSignUpHref(`/auth/sign-up?next=${encodeURIComponent(n)}`)
+  }, [])
 
   const validateEmail = (value: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
@@ -174,6 +183,12 @@ export default function Page() {
                   )}
                 </div>
 
+                {confirmed && !error && (
+                  <div className="rounded-lg bg-primary/10 border border-primary/20 px-3 py-2">
+                    <p className="text-sm text-primary">Your email is confirmed. Log in to continue.</p>
+                  </div>
+                )}
+
                 {/* Global error */}
                 {error && (
                   <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2">
@@ -219,7 +234,7 @@ export default function Page() {
             <p className="mt-5 text-center text-sm text-muted-foreground">
               Don&apos;t have an account?{' '}
               <Link
-                href="/auth/sign-up"
+                href={signUpHref}
                 className="text-primary font-medium underline underline-offset-4 hover:opacity-80"
               >
                 Sign Up
