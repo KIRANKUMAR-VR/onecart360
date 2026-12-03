@@ -33,6 +33,11 @@ function write(key: string, value: unknown) {
   }
 }
 
+// ── Who was signed in last (so the app can open offline without waiting for the login check) ──
+const LAST_USER = "onecart.lastUser"
+export const rememberUser = (uid: string) => write(LAST_USER, uid)
+export const lastUser = () => read<string>(LAST_USER)
+
 // ── Saved copies ───────────────────────────────────────────────────────────
 export const readCache = <T>(key: string) => read<T & { savedAt: number }>(`onecart.cache.v1.${key}`)
 export const writeCache = (key: string, value: object) => write(`onecart.cache.v1.${key}`, { ...value, savedAt: Date.now() })
@@ -42,7 +47,7 @@ export function clearOfflineData() {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i)
-      if (k && (k.startsWith("onecart.cache.") || k.startsWith("onecart.outbox."))) localStorage.removeItem(k)
+      if (k && (k.startsWith("onecart.cache.") || k.startsWith("onecart.outbox.") || k === LAST_USER)) localStorage.removeItem(k)
     }
   } catch {
     /* ignore */

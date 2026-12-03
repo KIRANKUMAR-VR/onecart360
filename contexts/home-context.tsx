@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { clearOfflineData, isNetworkError, readCache, writeCache } from "@/lib/offline"
+import { clearOfflineData, isNetworkError, isOffline, lastUser, readCache, rememberUser, writeCache } from "@/lib/offline"
 
 export interface Home {
   id: string
@@ -64,7 +64,25 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [accountDeletedAt, setAccountDeletedAt] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
+  // No signal: show the homes saved the last time this phone was online.
+  const loadSaved = useCallback((uid: string): boolean => {
+    type Saved = { homes: Home[]; orderHomes: string[]; isAdmin: boolean }
+    const saved = readCache<Saved>(`homes.${uid}`)
+    if (!saved) return false
+    setHomes(saved.homes)
+    setOrderHomes(new Set(saved.orderHomes))
+    setIsAdmin(saved.isAdmin)
+    const storedId = readStoredHomeId()
+    const pick = saved.homes.find((h) => h.id === storedId) ?? saved.homes[0] ?? null
+    setCurrentId(pick ? pick.id : null)
+    return true
+  }, [])
+
   const load = useCallback(async (uid: string) => {
+    if (isOffline()) {
+      loadSaved(uid)
+      return
+    }
     const supabase = createClient()
     const [homesRes, membersRes, adminRes, profileRes] = await Promise.all([
       supabase
@@ -81,18 +99,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       supabase.from("profiles").select("deleted_at").eq("id", uid).maybeSingle(),
     ])
 
-    // No signal: use the copy saved last time this phone was online.
-    type Saved = { homes: Home[]; orderHomes: string[]; isAdmin: boolean }
+    // Signal dropped during the request: use the saved copy.
     if (homesRes.error && isNetworkError(homesRes.error)) {
-      const saved = readCache<Saved>(`homes.${uid}`)
-      if (saved) {
-        setHomes(saved.homes)
-        setOrderHomes(new Set(saved.orderHomes))
-        setIsAdmin(saved.isAdmin)
-        const storedId = readStoredHomeId()
-        const pick = saved.homes.find((h) => h.id === storedId) ?? saved.homes[0] ?? null
-        setCurrentId(pick ? pick.id : null)
-      }
+      loadSaved(uid)
       return
     }
     setAccountDeletedAt((profileRes.data?.deleted_at as string | null) ?? null)
@@ -125,7 +134,28 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     const stored = readStoredHomeId()
     const chosen = list.find((h) => h.id === stored) ?? list[0] ?? null
     setCurrentId(chosen ? chosen.id : null)
-  }, [])
+  }, [loadSaved])
+
+  // Opening without signal: the login check can take a while to give up, so
+  // show the last signed-in person's saved homes straight away.
+  useEffect(() => {
+    if (!isOffline()) return
+    const uid = lastUser()
+    if (uid && loadSaved(uid)) {
+      setUserId(uid)
+      setIsLoading(false)
+    }
+  }, [loadSaved])
+
+  // Back online: refresh homes.
+  useEffect(() => {
+    const onOnline = () => {
+      const uid = lastUser()
+      if (uid) void load(uid)
+    }
+    window.addEventListener("online", onOnline)
+    return () => window.removeEventListener("online", onOnline)
+  }, [load])
 
   useEffect(() => {
     const supabase = createClient()
@@ -135,6 +165,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       const uid = session?.user?.id ?? null
       // Logged out: forget this phone's offline copy and any unsent changes.
       if (event === "SIGNED_OUT") clearOfflineData()
+      // Offline, a missing session usually means the login check could not reach the server: keep the saved view.
+      if (!uid && event !== "SIGNED_OUT" && isOffline() && lastUser()) return
+      if (uid) rememberUser(uid)
       setUserId(uid)
       // Defer database calls: awaiting Supabase inside this callback can deadlock the client.
       setTimeout(() => {

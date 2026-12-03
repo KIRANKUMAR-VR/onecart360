@@ -4,13 +4,17 @@
  * - Pages: fetched fresh when online; the last copy is used offline.
  * - Data (Supabase) is not cached here: the app keeps its own offline copy.
  */
-const STATIC_CACHE = "oc-static-v1"
+const STATIC_CACHE = "oc-static-v2"
 const PAGE_CACHE = "oc-pages-v1"
 const KEEP = [STATIC_CACHE, PAGE_CACHE]
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(PAGE_CACHE).then((c) => c.add(new Request("/offline.html", { cache: "reload" }))).catch(() => {}),
+    Promise.all([
+      caches.open(PAGE_CACHE).then((c) => c.add(new Request("/offline.html", { cache: "reload" }))),
+      // Pictures the app shows on every screen, so they appear offline too.
+      caches.open(STATIC_CACHE).then((c) => c.addAll(["/logo.png", "/icon-192.png", "/icon-32.png", "/apple-icon.png"])),
+    ]).catch(() => {}),
   )
   self.skipWaiting()
 })
