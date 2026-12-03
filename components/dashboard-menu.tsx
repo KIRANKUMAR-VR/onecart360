@@ -146,16 +146,16 @@ export function DashboardMenu() {
             <span className="font-medium">Profile</span>
           </Link>
           
-          <Link
-            href="/store"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
-          >
-            <Store className="h-5 w-5 text-primary" />
-            <span className="font-medium">
-              {myStore?.status === 'approved' ? 'Switch to my store' : myStore ? 'My store' : 'Join as a store'}
-            </span>
-          </Link>
+          {myStore && (
+            <Link
+              href="/store"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+            >
+              <Store className="h-5 w-5 text-primary" />
+              <span className="font-medium">{myStore.status === 'approved' ? 'Switch to my store' : 'My store'}</span>
+            </Link>
+          )}
 
           <a
             href="mailto:support@onecart360.com"

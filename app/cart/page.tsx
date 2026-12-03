@@ -8,6 +8,7 @@ import {
 import { useItems, type CartLine } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
 import { useHome } from "@/contexts/home-context"
+import { useFeature } from "@/lib/features"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -584,6 +585,7 @@ function QuickAdd() {
 export default function CartPage() {
   const { cart, isLoading, error } = useItems()
   const { currentHome, canPlaceOrders } = useHome()
+  const cartShare = useFeature("cart_share")
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [buyOpen, setBuyOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -634,7 +636,7 @@ export default function CartPage() {
             <h1 className="text-lg font-bold leading-tight">Shopping cart</h1>
             {currentHome && <p className="truncate text-xs text-muted-foreground">{currentHome.name}</p>}
           </div>
-          {cart.length > 0 && (
+          {cartShare && cart.length > 0 && (
             <div className="flex shrink-0 gap-1">
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={copyList} aria-label="Copy list">
                 <Copy className="h-4 w-4" />

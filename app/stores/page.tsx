@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Clock, MapPin, MessageCircle, Phone, Star, Store as StoreIcon } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
+import { useFeature } from "@/lib/features"
 import { useItems } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -27,6 +28,7 @@ const INVITE_TEXT =
 
 export default function StoresNearPage() {
   const { currentHome, canPlaceOrders } = useHome()
+  const storeInvite = useFeature("store_invite")
   const { isOnline } = useItems()
   const homeId = currentHome?.id ?? null
   const [stores, setStores] = useState<NearStore[]>([])
@@ -150,12 +152,18 @@ export default function StoresNearPage() {
           <Card className="items-center gap-3 p-6 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><StoreIcon className="h-7 w-7" /></span>
             <p className="font-semibold">No approved stores near you yet</p>
-            <p className="max-w-xs text-sm text-muted-foreground">Know a good kirana nearby? Invite them to join OneCart360 as a store.</p>
-            <Button asChild variant="outline">
-              <a href={`https://wa.me/?text=${encodeURIComponent(INVITE_TEXT)}`} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="mr-2 h-4 w-4" /> Invite a store on WhatsApp
-              </a>
-            </Button>
+            {storeInvite ? (
+              <>
+                <p className="max-w-xs text-sm text-muted-foreground">Know a good kirana nearby? Invite them to join OneCart360 as a store.</p>
+                <Button asChild variant="outline">
+                  <a href={`https://wa.me/?text=${encodeURIComponent(INVITE_TEXT)}`} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle className="mr-2 h-4 w-4" /> Invite a store on WhatsApp
+                  </a>
+                </Button>
+              </>
+            ) : (
+              <p className="max-w-xs text-sm text-muted-foreground">We&apos;re adding trusted stores area by area. Stores near you will show up here.</p>
+            )}
           </Card>
         ) : (
           <>
@@ -171,12 +179,14 @@ export default function StoresNearPage() {
                 <ul className="flex flex-col gap-2">{others.map((s) => <StoreCard key={s.id} s={s} />)}</ul>
               </section>
             )}
+            {storeInvite && (
             <p className="text-center text-xs text-muted-foreground">
               Missing your kirana?{" "}
               <a href={`https://wa.me/?text=${encodeURIComponent(INVITE_TEXT)}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">
                 Invite them on WhatsApp
               </a>
             </p>
+            )}
           </>
         )}
       </div>
