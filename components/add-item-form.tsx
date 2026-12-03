@@ -22,10 +22,17 @@ interface CatalogItem {
   item_name: string
   quantity: number
   unit: string
+  low_level?: number | string | null
+  target_level?: number | string | null
+}
+
+export interface ItemLevels {
+  lowLevel: number | null
+  targetLevel: number | null
 }
 
 interface AddItemFormProps {
-  onAdd: (name: string, quantity: number, unit: string, category: string, productId?: string) => Promise<void>
+  onAdd: (name: string, quantity: number, unit: string, category: string, productId?: string, levels?: ItemLevels) => Promise<void>
   editingItem?: PantryItemData | null
   onCancel?: () => void
 }
@@ -57,6 +64,9 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
   const [unit, setUnit] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [productId, setProductId] = useState<string | undefined>(undefined)
+  const [lowLevel, setLowLevel] = useState("")
+  const [targetLevel, setTargetLevel] = useState("")
+  const [levelError, setLevelError] = useState<string | null>(null)
   const { categories: knownCategories } = useItems()
   const categoryOptions = Array.from(new Set([...knownCategories, "Uncategorized"]))
 
@@ -153,6 +163,8 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
     setCategory(item.category)
     setQuantity(String(item.quantity))
     setUnit(item.unit)
+    setLowLevel(item.low_level != null ? String(Number(item.low_level)) : "")
+    setTargetLevel(item.target_level != null ? String(Number(item.target_level)) : "")
     setSuggestions([])
     setShowSuggestions(false)
     setActiveIndex(-1)
@@ -189,10 +201,24 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
     const qty = parseFloat(quantity)
     if (isNaN(qty) || qty < 0) return
 
+    const low = lowLevel.trim() === "" ? null : Number(lowLevel)
+    const target = targetLevel.trim() === "" ? null : Number(targetLevel)
+    setLevelError(null)
+    if ((low !== null && !(low >= 0)) || (target !== null && !(target >= 0))) {
+      setLevelError("Levels must be numbers (0 or more), or left empty.")
+      return
+    }
+    if (low !== null && target !== null && target < low) {
+      setLevelError("Full stock should be at least the running-low level.")
+      return
+    }
+
     try {
       setIsLoading(true)
-      await onAdd(name.trim(), qty, unit, category, productId)
+      await onAdd(name.trim(), qty, unit, category, productId, { lowLevel: low, targetLevel: target })
       setProductId(undefined)
+      setLowLevel("")
+      setTargetLevel("")
       setName("")
       setCategory("")
       setQuantity("")
@@ -352,6 +378,27 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
             </Select>
           </Field>
         </div>
+
+        {/* Row 3: stock levels (only when adding) */}
+        {!editingItem && (
+          <div className="rounded-lg border border-border/70 p-3">
+            <p className="text-sm font-medium">Stock levels <span className="text-xs font-normal text-muted-foreground">(recommended)</span></p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              When stock falls to the low level, enough to get back to full stock goes into the cart by itself.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="low-level">Running low at{unit ? ` (${unit})` : ""}</FieldLabel>
+                <Input id="low-level" type="number" min="0" step="any" placeholder="e.g. 1" value={lowLevel} onChange={(e) => setLowLevel(e.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="target-level">Full stock{unit ? ` (${unit})` : ""}</FieldLabel>
+                <Input id="target-level" type="number" min="0" step="any" placeholder="e.g. 5" value={targetLevel} onChange={(e) => setTargetLevel(e.target.value)} />
+              </Field>
+            </div>
+            {levelError && <p className="mt-2 text-xs text-destructive">{levelError}</p>}
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex gap-2">

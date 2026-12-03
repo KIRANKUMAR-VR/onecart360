@@ -1,6 +1,6 @@
 'use client'
 
-import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus } from 'lucide-react'
+import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings } from 'lucide-react'
 import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -64,6 +64,15 @@ export function DashboardMenu() {
           </Link>
 
           <Link
+            href="/purchases"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Receipt className="h-5 w-5 text-primary" />
+            <span className="font-medium">Purchase history</span>
+          </Link>
+
+          <Link
             href="/activity"
             onClick={() => setOpen(false)}
             className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
@@ -79,6 +88,15 @@ export function DashboardMenu() {
           >
             <Users className="h-5 w-5 text-primary" />
             <span className="font-medium">Family members</span>
+          </Link>
+
+          <Link
+            href="/homes/settings"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <Settings className="h-5 w-5 text-primary" />
+            <span className="font-medium">Home settings</span>
           </Link>
 
           <Link

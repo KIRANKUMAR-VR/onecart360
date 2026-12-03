@@ -29,14 +29,21 @@ export default function ItemsPage() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
-  const handleAddOrUpdate = async (name: string, quantity: number, unit: string, category: string, productId?: string) => {
+  const handleAddOrUpdate = async (
+    name: string,
+    quantity: number,
+    unit: string,
+    category: string,
+    productId?: string,
+    levels?: { lowLevel: number | null; targetLevel: number | null },
+  ) => {
     try {
       setApiError(null)
       if (editingItem) {
         await updateItem(editingItem.id, name, quantity, unit, category)
         setEditingItem(null)
       } else {
-        await addItem(name, quantity, unit, category, productId)
+        await addItem(name, quantity, unit, category, productId, levels)
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'An error occurred'

@@ -12,6 +12,9 @@ export interface NewItem {
   unit: string
   category?: string
   productId?: string
+  /** Levels typed by the person; when absent, the grocery list's defaults are used. */
+  lowLevel?: number | null
+  targetLevel?: number | null
 }
 
 export interface CartLine {
@@ -65,7 +68,14 @@ interface ItemsContextType {
   removeFromCart: (lineId: string) => Promise<void>
   buyCartItems: (lines: { cartItemId: string; quantity: number }[], total: number | null) => Promise<void>
   categories: string[]
-  addItem: (name: string, quantity: number, unit: string, category: string, productId?: string) => Promise<void>
+  addItem: (
+    name: string,
+    quantity: number,
+    unit: string,
+    category: string,
+    productId?: string,
+    levels?: { lowLevel: number | null; targetLevel: number | null },
+  ) => Promise<void>
   addItems: (items: NewItem[]) => Promise<void>
   updateItem: (id: string, name: string, quantity: number, unit: string, category: string) => Promise<void>
   increaseQuantity: (id: string) => Promise<void>
@@ -294,17 +304,24 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       category_id: categoryId,
       quantity: Math.max(0, input.quantity),
       unit: normaliseUnit(product ? product.unit : input.unit),
-      low_level: product ? num(product.default_low) : null,
-      target_level: product ? num(product.default_target) : null,
+      low_level: input.lowLevel !== undefined ? input.lowLevel : product ? num(product.default_low) : null,
+      target_level: input.targetLevel !== undefined ? input.targetLevel : product ? num(product.default_target) : null,
       created_by: userId,
       updated_by: userId,
     }
   }
 
-  const addItem = async (name: string, quantity: number, unit: string, category: string, productId?: string) => {
+  const addItem = async (
+    name: string,
+    quantity: number,
+    unit: string,
+    category: string,
+    productId?: string,
+    levels?: { lowLevel: number | null; targetLevel: number | null },
+  ) => {
     const hid = requireHome()
     const products = await fetchProducts(productId ? [productId] : [])
-    const row = await buildRow({ name, quantity, unit, category, productId }, hid, products)
+    const row = await buildRow({ name, quantity, unit, category, productId, ...levels }, hid, products)
     const supabase = createClient()
     const { data, error } = await supabase.from("inventory_items").insert(row).select(ITEM_COLUMNS).single()
     if (error || !data) throw new Error(messageOf(error, "Failed to add item"))

@@ -1,495 +1,248 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { ArrowLeft, User, Home, Bell, Settings, Lock, Zap, Upload, Mail, Phone, MapPin, Users, Copy, Trash2, Check, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import { ArrowLeft, KeyRound, LogOut, Trash2, User } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { cn } from '@/lib/utils'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
-interface UserProfile {
-  id: string
-  email: string
-  name: string | null
-  phone: string | null
-  avatar_url: string | null
+function messageOf(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object' && 'message' in err) {
+    const m = String((err as { message: unknown }).message)
+    if (m.includes('profiles_mobile_uq')) return 'This mobile number is already used by another account.'
+    if (m) return m
+  }
+  return fallback
 }
 
 export default function ProfilePage() {
   const router = useRouter()
-  const [user, setUser] = useState<UserProfile | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
-
-  // Profile state
+  const [userId, setUserId] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
   const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [householdName, setHouseholdName] = useState('')
-  const [householdMembers, setHouseholdMembers] = useState('1')
+  const [mobile, setMobile] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  // Preferences state
-  const [lowStockAlerts, setLowStockAlerts] = useState(true)
-  const [dailyReminders, setDailyReminders] = useState(true)
-  const [shoppingTips, setShoppingTips] = useState(false)
-  const [defaultUnit, setDefaultUnit] = useState('kg')
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [pwSaving, setPwSaving] = useState(false)
+  const [pwNotice, setPwNotice] = useState<string | null>(null)
+  const [pwError, setPwError] = useState<string | null>(null)
 
-  // Family sharing state
-  const [familyMembers, setFamilyMembers] = useState<any[]>([])
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [isInviting, setIsInviting] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
-    const fetchUserProfile = async () => {
-      try {
-        const supabase = createClient()
-        const { data: { user: authUser } } = await supabase.auth.getUser()
-        
-        if (!authUser) {
-          router.push('/auth/login')
-          return
-        }
-
-        // Get user profile from metadata or create default
-        const profile: UserProfile = {
-          id: authUser.id,
-          email: authUser.email || '',
-          name: authUser.user_metadata?.name || authUser.email?.split('@')[0] || '',
-          phone: authUser.user_metadata?.phone || null,
-          avatar_url: authUser.user_metadata?.avatar_url || null,
-        }
-
-        setUser(profile)
-        setName(profile.name || '')
-        setPhone(profile.phone || '')
-        setHouseholdName(authUser.user_metadata?.household_name || `${profile.name}'s Home`)
-        
-        // Load preferences from localStorage for now (can be moved to database)
-        const savedPrefs = localStorage.getItem('app_preferences')
-        if (savedPrefs) {
-          const prefs = JSON.parse(savedPrefs)
-          setLowStockAlerts(prefs.lowStockAlerts ?? true)
-          setDailyReminders(prefs.dailyReminders ?? true)
-          setShoppingTips(prefs.shoppingTips ?? false)
-          setDefaultUnit(prefs.defaultUnit ?? 'kg')
-          setTheme(prefs.theme ?? 'light')
-        }
-      } catch (err) {
-        console.error('[v0] Error fetching profile:', err)
-        setError('Failed to load profile')
-      } finally {
-        setIsLoading(false)
+    const load = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        router.push('/auth/login?next=/profile')
+        return
       }
+      setUserId(user.id)
+      setEmail(user.email ?? '')
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('full_name, mobile')
+        .eq('id', user.id)
+        .maybeSingle()
+      setName(profile?.full_name ?? user.user_metadata?.full_name ?? '')
+      setMobile(profile?.mobile ?? '')
+      setLoading(false)
     }
-
-    fetchUserProfile()
+    void load()
   }, [router])
 
-  const handleSaveProfile = async () => {
-    try {
-      setIsSaving(true)
-      setError(null)
-      setSuccess(null)
-
-      const supabase = createClient()
-      const { error } = await supabase.auth.updateUser({
-        data: {
-          name,
-          phone,
-          household_name: householdName,
-        },
-      })
-
-      if (error) throw error
-
-      // Keep the profile row (used for family members and invites) in step.
-      const { data: { user: authUser } } = await supabase.auth.getUser()
-      if (authUser) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .update({ full_name: name || null, mobile: phone || null })
-          .eq('id', authUser.id)
-        if (profileError) throw profileError
-      }
-
-      setSuccess('Profile updated successfully!')
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      console.error('[v0] Error saving profile:', err)
-      setError(err instanceof Error ? err.message : 'Failed to save profile')
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleSavePreferences = async () => {
-    try {
-      setIsSaving(true)
-      const prefs = {
-        lowStockAlerts,
-        dailyReminders,
-        shoppingTips,
-        defaultUnit,
-        theme,
-      }
-      localStorage.setItem('app_preferences', JSON.stringify(prefs))
-      setSuccess('Preferences saved successfully!')
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      setError('Failed to save preferences')
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleSendInvite = async () => {
-    if (!inviteEmail) {
-      setError('Please enter an email address')
+  const saveDetails = async () => {
+    setError(null)
+    setNotice(null)
+    const digits = mobile.replace(/\D/g, '')
+    if (mobile.trim() && digits.length < 10) {
+      setError('Enter a 10-digit mobile number, or leave it empty.')
       return
     }
-
+    if (!userId) return
     try {
-      setIsInviting(true)
-      setError(null)
-      
-      // In a real app, this would send an invite email
-      const newMember = {
-        id: Math.random().toString(),
-        email: inviteEmail,
-        role: 'Member',
-        status: 'pending',
-      }
-      
-      setFamilyMembers([...familyMembers, newMember])
-      setInviteEmail('')
-      setSuccess('Invite sent to ' + inviteEmail)
-      setTimeout(() => setSuccess(null), 3000)
+      setSaving(true)
+      const supabase = createClient()
+      const { error: pErr } = await supabase
+        .from('profiles')
+        .update({ full_name: name.trim() || null, mobile: mobile.trim() || null })
+        .eq('id', userId)
+      if (pErr) throw pErr
+      await supabase.auth.updateUser({ data: { full_name: name.trim(), phone: mobile.trim() } })
+      setNotice('Saved')
+      setTimeout(() => setNotice(null), 2500)
     } catch (err) {
-      setError('Failed to send invite')
+      setError(messageOf(err, 'Could not save. Please try again.'))
     } finally {
-      setIsInviting(false)
+      setSaving(false)
     }
   }
 
-  const handleRemoveMember = (memberId: string) => {
-    setFamilyMembers(familyMembers.filter(m => m.id !== memberId))
-    setSuccess('Member removed successfully')
-    setTimeout(() => setSuccess(null), 3000)
+  const changePassword = async () => {
+    setPwError(null)
+    setPwNotice(null)
+    if (newPassword.length < 8) return setPwError('Use at least 8 characters.')
+    if (newPassword !== confirmPassword) return setPwError('The two passwords don’t match.')
+    try {
+      setPwSaving(true)
+      const supabase = createClient()
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      setNewPassword('')
+      setConfirmPassword('')
+      setPwNotice('Password changed')
+    } catch (err) {
+      setPwError(messageOf(err, 'Could not change the password.'))
+    } finally {
+      setPwSaving(false)
+    }
   }
 
-  if (isLoading) {
-    return (
-      <main className="min-h-screen pb-8 bg-background">
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">Loading profile...</p>
-          </div>
-        </div>
-      </main>
-    )
+  const deleteAccount = async () => {
+    setDeleteError(null)
+    try {
+      setDeleting(true)
+      const supabase = createClient()
+      const { error } = await supabase.rpc('delete_my_account')
+      if (error) throw error
+      await supabase.auth.signOut()
+      window.location.assign('/auth/login?deleted=1')
+    } catch (err) {
+      setDeleteError(messageOf(err, 'Could not delete the account.'))
+      setDeleting(false)
+    }
+  }
+
+  const logOut = async () => {
+    await createClient().auth.signOut()
+    window.location.assign('/')
   }
 
   return (
-    <main className="min-h-screen pb-24 bg-background">
-      {/* Sticky Header */}
-      <header className="sticky top-0 bg-background/95 backdrop-blur-sm border-b border-border z-50">
-        <div className="max-w-lg mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push('/')}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-lg font-bold text-foreground truncate">{user?.name || 'Profile'}</h1>
-            </div>
-          </div>
+    <main className="min-h-screen bg-background pb-16">
+      <header className="sticky top-0 z-10 border-b border-border/60 bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
+          <Button asChild variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Back to home">
+            <Link href="/"><ArrowLeft className="h-5 w-5" /></Link>
+          </Button>
+          <h1 className="text-lg font-bold">Profile</h1>
         </div>
       </header>
 
-      <div className="max-w-2xl mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="flex items-center gap-4 mb-6">
-          <h2 className="text-3xl font-bold text-foreground">Profile Settings</h2>
+      {loading ? (
+        <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 pt-4">
+          {[1, 2, 3].map((i) => <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />)}
         </div>
+      ) : (
+        <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 pt-4">
+          <Card className="gap-0 p-4">
+            <h2 className="flex items-center gap-2 font-semibold"><User className="h-4 w-4 text-primary" /> Your details</h2>
+            <div className="mt-4 flex flex-col gap-3">
+              <div>
+                <Label htmlFor="p-name" className="text-xs">Name</Label>
+                <Input id="p-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="mt-1" />
+              </div>
+              <div>
+                <Label htmlFor="p-email" className="text-xs">Email</Label>
+                <Input id="p-email" value={email} disabled className="mt-1 bg-muted" />
+              </div>
+              <div>
+                <Label htmlFor="p-mobile" className="text-xs">Mobile number</Label>
+                <Input
+                  id="p-mobile"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="98765 43210"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  className="mt-1"
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Lets you log in with your mobile number, and lets family invites sent to this number find you.
+                </p>
+              </div>
+              {error && <p className="text-sm text-destructive">{error}</p>}
+              {notice && <p className="text-sm font-medium text-primary">{notice}</p>}
+              <Button onClick={saveDetails} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            </div>
+          </Card>
 
-        {/* Error/Success Messages */}
-        {error && (
-          <div className="mb-4 p-4 bg-destructive/10 text-destructive rounded-lg text-sm">
-            {error}
-          </div>
-        )}
-        {success && (
-          <div className="mb-4 p-4 bg-primary/10 text-primary rounded-lg text-sm flex items-center gap-2">
-            <Check className="h-4 w-4" />
-            {success}
-          </div>
-        )}
-
-        {/* Profile Header */}
-        <Card className="p-6 mb-6">
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center text-3xl font-bold text-primary">
-              {user?.name?.charAt(0).toUpperCase() || 'U'}
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-foreground">{user?.name || 'User'}</h2>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
-            </div>
-          </div>
-        </Card>
-
-        {/* Personal Details Section */}
-        <Card className="p-6 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <User className="h-5 w-5 text-primary" />
-            Personal Details
-          </h3>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="name" className="text-sm font-medium text-foreground mb-1 block">
-                Full Name
-              </Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                className="h-9"
-              />
-            </div>
-            <div>
-              <Label htmlFor="email" className="text-sm font-medium text-foreground mb-1 block">
-                Email (Read-only)
-              </Label>
-              <Input
-                id="email"
-                value={user?.email || ''}
-                disabled
-                className="h-9 bg-muted"
-              />
-            </div>
-            <div>
-              <Label htmlFor="phone" className="text-sm font-medium text-foreground mb-1 block">
-                Phone Number
-              </Label>
-              <Input
-                id="phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1 (555) 000-0000"
-                className="h-9"
-              />
-            </div>
-            <Button
-              onClick={handleSaveProfile}
-              disabled={isSaving}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {isSaving ? 'Saving...' : 'Save Profile'}
-            </Button>
-          </div>
-        </Card>
-
-        {/* Household Settings Section */}
-        <Card className="p-6 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Home className="h-5 w-5 text-primary" />
-            Household Settings
-          </h3>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="household-name" className="text-sm font-medium text-foreground mb-1 block">
-                Household Name
-              </Label>
-              <Input
-                id="household-name"
-                value={householdName}
-                onChange={(e) => setHouseholdName(e.target.value)}
-                placeholder="e.g., Kiran's Home"
-                className="h-9"
-              />
-            </div>
-            <div>
-              <Label htmlFor="members" className="text-sm font-medium text-foreground mb-1 block">
-                Number of Members
-              </Label>
-              <Input
-                id="members"
-                type="number"
-                min="1"
-                value={householdMembers}
-                onChange={(e) => setHouseholdMembers(e.target.value)}
-                className="h-9"
-              />
-            </div>
-          </div>
-        </Card>
-
-        {/* Family Sharing Section */}
-        <Card className="p-6 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            Family Sharing
-          </h3>
-          
-          <div className="space-y-4 mb-4">
-            <div className="flex gap-2">
-              <Input
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="Enter family member email"
-                className="h-9"
-              />
-              <Button
-                onClick={handleSendInvite}
-                disabled={isInviting}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                Invite
+          <Card className="gap-0 p-4">
+            <h2 className="flex items-center gap-2 font-semibold"><KeyRound className="h-4 w-4 text-primary" /> Change password</h2>
+            <div className="mt-4 flex flex-col gap-3">
+              <div>
+                <Label htmlFor="p-new" className="text-xs">New password</Label>
+                <Input id="p-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1" />
+              </div>
+              <div>
+                <Label htmlFor="p-confirm" className="text-xs">Type it again</Label>
+                <Input id="p-confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="mt-1" />
+              </div>
+              {pwError && <p className="text-sm text-destructive">{pwError}</p>}
+              {pwNotice && <p className="text-sm font-medium text-primary">{pwNotice}</p>}
+              <Button variant="outline" onClick={changePassword} disabled={pwSaving || !newPassword}>
+                {pwSaving ? 'Changing…' : 'Change password'}
               </Button>
             </div>
-          </div>
+          </Card>
 
-          {familyMembers.length > 0 ? (
-            <div className="space-y-2">
-              {familyMembers.map((member) => (
-                <div key={member.id} className="flex items-center justify-between p-3 bg-muted rounded-lg">
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">{member.email}</p>
-                    <p className="text-xs text-muted-foreground">{member.role} • {member.status}</p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRemoveMember(member.id)}
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground text-center py-4">No family members added yet</p>
-          )}
-        </Card>
+          <Card className="gap-0 p-4">
+            <Button variant="outline" onClick={logOut}><LogOut className="mr-2 h-4 w-4" /> Log out</Button>
+          </Card>
 
-        {/* Notification Preferences */}
-        <Card className="p-6 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Bell className="h-5 w-5 text-primary" />
-            Notification Preferences
-          </h3>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
-              <div className="flex-1">
-                <p className="font-medium text-foreground">Low Stock Alerts</p>
-                <p className="text-xs text-muted-foreground">Get notified when items run out</p>
-              </div>
-              <Switch checked={lowStockAlerts} onCheckedChange={setLowStockAlerts} />
-            </div>
-            <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
-              <div className="flex-1">
-                <p className="font-medium text-foreground">Daily Reminders</p>
-                <p className="text-xs text-muted-foreground">Receive daily inventory reminders</p>
-              </div>
-              <Switch checked={dailyReminders} onCheckedChange={setDailyReminders} />
-            </div>
-            <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
-              <div className="flex-1">
-                <p className="font-medium text-foreground">Shopping Tips</p>
-                <p className="text-xs text-muted-foreground">Get smart shopping suggestions</p>
-              </div>
-              <Switch checked={shoppingTips} onCheckedChange={setShoppingTips} />
-            </div>
-            <Button
-              onClick={handleSavePreferences}
-              disabled={isSaving}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {isSaving ? 'Saving...' : 'Save Preferences'}
+          <Card className="gap-0 border-destructive/30 p-4">
+            <h2 className="flex items-center gap-2 font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Delete account</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Your account is kept for 30 days in case you change your mind — just log in again to restore it. After that it is removed for good.
+            </p>
+            <ul className="mt-2 list-disc pl-5 text-sm text-muted-foreground">
+              <li>Homes only you use are deleted with your account (and come back if you restore it).</li>
+              <li>You leave homes owned by others; you would need a new invite to rejoin.</li>
+              <li>If you own a home others use, make someone else the owner first on the Family page.</li>
+            </ul>
+            {deleteError && <p className="mt-3 text-sm text-destructive">{deleteError}</p>}
+            <Button variant="outline" className="mt-3 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDeleteOpen(true)}>
+              Delete my account
             </Button>
-          </div>
-        </Card>
+          </Card>
+        </div>
+      )}
 
-        {/* App Preferences */}
-        <Card className="p-6 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
-            App Preferences
-          </h3>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="unit" className="text-sm font-medium text-foreground mb-1 block">
-                Default Unit
-              </Label>
-              <select
-                id="unit"
-                value={defaultUnit}
-                onChange={(e) => setDefaultUnit(e.target.value)}
-                className="w-full h-9 px-3 border border-input rounded-md bg-background text-foreground"
-              >
-                <option value="kg">Kilograms (kg)</option>
-                <option value="g">Grams (g)</option>
-                <option value="ltr">Liters (ltr)</option>
-                <option value="ml">Milliliters (ml)</option>
-                <option value="pcs">Pieces (pcs)</option>
-              </select>
-            </div>
-            <div>
-              <Label htmlFor="theme" className="text-sm font-medium text-foreground mb-1 block">
-                Theme
-              </Label>
-              <select
-                id="theme"
-                value={theme}
-                onChange={(e) => setTheme(e.target.value as 'light' | 'dark')}
-                className="w-full h-9 px-3 border border-input rounded-md bg-background text-foreground"
-              >
-                <option value="light">Light Mode</option>
-                <option value="dark">Dark Mode</option>
-              </select>
-            </div>
-            <Button
-              onClick={handleSavePreferences}
-              disabled={isSaving}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+      <AlertDialog open={deleteOpen} onOpenChange={(o) => !o && !deleting && setDeleteOpen(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You will be logged out. You can restore your account by logging in within 30 days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Keep my account</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); void deleteAccount().then(() => setDeleteOpen(false)) }}
+              disabled={deleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
             >
-              {isSaving ? 'Saving...' : 'Save Preferences'}
-            </Button>
-          </div>
-        </Card>
-
-        {/* Security Settings */}
-        <Card className="p-6 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Lock className="h-5 w-5 text-primary" />
-            Security Settings
-          </h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Manage your account security and access
-          </p>
-          <Button
-            variant="outline"
-            className="w-full border-destructive text-destructive hover:bg-destructive/10"
-            onClick={async () => {
-              const supabase = createClient()
-              await supabase.auth.signOut()
-              router.push('/auth/login')
-            }}
-          >
-            Logout
-          </Button>
-        </Card>
-      </div>
+              {deleting ? 'Deleting…' : 'Delete account'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   )
 }

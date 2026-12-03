@@ -264,7 +264,7 @@ export default function Page() {
 
                   {/* Phone (optional) */}
                   <div className="grid gap-1.5">
-                    <Label htmlFor="phone">Phone Number <span className="text-muted-foreground text-xs">(optional)</span></Label>
+                    <Label htmlFor="phone">Mobile number <span className="text-muted-foreground text-xs">(optional — lets you log in with it)</span></Label>
                     <Input
                       id="phone"
                       ref={phoneRef}

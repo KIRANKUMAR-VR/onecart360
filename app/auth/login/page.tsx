@@ -25,9 +25,12 @@ export default function Page() {
 
   // Arrived from the email confirmation link, and/or with an invite to return to.
   const [confirmed, setConfirmed] = useState(false)
+  const [deleted, setDeleted] = useState(false)
   const [signUpHref, setSignUpHref] = useState('/auth/sign-up')
   useEffect(() => {
-    setConfirmed(new URLSearchParams(window.location.search).get('confirmed') === '1')
+    const q = new URLSearchParams(window.location.search)
+    setConfirmed(q.get('confirmed') === '1')
+    setDeleted(q.get('deleted') === '1')
     const n = safeNextPath('')
     if (n) setSignUpHref(`/auth/sign-up?next=${encodeURIComponent(n)}`)
   }, [])
@@ -37,8 +40,13 @@ export default function Page() {
 
   const validateFields = () => {
     const errors: Record<string, string> = {}
-    if (!email.trim()) errors.email = 'Email is required'
-    else if (!validateEmail(email)) errors.email = 'Enter a valid email address'
+    const id = email.trim()
+    if (!id) errors.email = 'Enter your email or mobile number'
+    else if (id.includes('@')) {
+      if (!validateEmail(id)) errors.email = 'Enter a valid email address'
+    } else if (id.replace(/\D/g, '').length < 10) {
+      errors.email = 'Enter a valid email or 10-digit mobile number'
+    }
     if (!password) errors.password = 'Password is required'
     return errors
   }
@@ -55,13 +63,32 @@ export default function Page() {
     setIsLoading(true)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const id = email.trim()
+      if (!id.includes('@')) {
+        // Mobile number: the server finds the account and signs in.
+        const res = await fetch('/api/auth/mobile-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mobile: id, password }),
+        })
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        if (!res.ok) {
+          setError(body.error ?? 'Could not sign in. Please try again.')
+          return
+        }
+        // Full page load so the app picks up the new session.
+        window.location.assign(safeNextPath('/'))
+        return
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email: id, password })
       if (error) {
         if (
           error.message.toLowerCase().includes('invalid') ||
           error.message.toLowerCase().includes('credentials')
         ) {
           setError('Invalid email or password. Please try again.')
+        } else if (error.message.toLowerCase().includes('not confirmed')) {
+          setError('Please confirm your email first — check your inbox for the confirmation link.')
         } else {
           throw error
         }
@@ -106,13 +133,14 @@ export default function Page() {
                 {/* Email */}
                 <div className="grid gap-1.5">
                   <Label htmlFor="email">
-                    Email Address <span className="text-destructive">*</span>
+                    Email or mobile number <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    autoComplete="email"
+                    type="text"
+                    inputMode="email"
+                    placeholder="you@example.com or 98765 43210"
+                    autoComplete="username"
                     autoFocus
                     value={email}
                     onChange={(e) => {
@@ -182,6 +210,12 @@ export default function Page() {
                     </p>
                   )}
                 </div>
+
+                {deleted && !error && (
+                  <div className="rounded-lg bg-muted border border-border px-3 py-2">
+                    <p className="text-sm text-muted-foreground">Your account will be removed in 30 days. Changed your mind? Log in to restore it.</p>
+                  </div>
+                )}
 
                 {confirmed && !error && (
                   <div className="rounded-lg bg-primary/10 border border-primary/20 px-3 py-2">
