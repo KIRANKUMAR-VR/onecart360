@@ -16,6 +16,8 @@ import type { PantryItemData } from "./pantry-item"
 import { UNITS } from "@/lib/catalogue"
 import { useItems } from "@/contexts/items-context"
 
+const NEW_CATEGORY = "__new_category__"
+
 interface CatalogItem {
   id: string
   category: string
@@ -60,6 +62,7 @@ function highlightMatch(text: string, query: string) {
 export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) {
   const [name, setName] = useState("")
   const [category, setCategory] = useState("")
+  const [newCategory, setNewCategory] = useState(false)
   const [quantity, setQuantity] = useState("")
   const [unit, setUnit] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -83,11 +86,13 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
     if (editingItem) {
       setName(editingItem.name)
       setCategory(editingItem.category || "")
+      setNewCategory(false)
       setQuantity(String(editingItem.quantity))
       setUnit(editingItem.unit)
     } else {
       setName("")
       setCategory("")
+      setNewCategory(false)
       setQuantity("")
       setUnit("")
     }
@@ -161,6 +166,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
     setProductId(item.id)
     setName(item.item_name)
     setCategory(item.category)
+    setNewCategory(false)
     setQuantity(String(item.quantity))
     setUnit(item.unit)
     setLowLevel(item.low_level != null ? String(Number(item.low_level)) : "")
@@ -221,6 +227,7 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
       setTargetLevel("")
       setName("")
       setCategory("")
+      setNewCategory(false)
       setQuantity("")
       setUnit("")
       setSuggestions([])
@@ -332,18 +339,43 @@ export function AddItemForm({ onAdd, editingItem, onCancel }: AddItemFormProps) 
 
           <Field>
             <FieldLabel htmlFor="category">Category</FieldLabel>
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger id="category">
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categoryOptions.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {newCategory ? (
+              <div className="flex gap-2">
+                <Input
+                  id="category"
+                  autoFocus
+                  maxLength={40}
+                  placeholder="e.g. Car accessories"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                />
+                <Button type="button" variant="ghost" className="shrink-0 px-3" onClick={() => { setNewCategory(false); setCategory("") }}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Select
+                value={category}
+                onValueChange={(v) => {
+                  if (v === NEW_CATEGORY) {
+                    setNewCategory(true)
+                    setCategory("")
+                  } else setCategory(v)
+                }}
+              >
+                <SelectTrigger id="category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryOptions.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={NEW_CATEGORY} className="font-semibold text-primary">+ New category</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </Field>
         </div>
 

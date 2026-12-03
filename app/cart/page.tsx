@@ -163,7 +163,7 @@ function AddToCart() {
             )
           })}
           {productHits.length > 0 && (
-            <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From the grocery list</p>
+            <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From the ready-made list</p>
           )}
           {productHits.map((p) => (
             <button
@@ -438,7 +438,7 @@ function QuickAdd() {
         setCatalogue(list)
         setCategory((c) => c ?? list[0]?.category ?? null)
       })
-      .catch(() => setLoadError("Could not load the grocery list. Please try again."))
+      .catch(() => setLoadError("Could not load the ready-made list. Please try again."))
   }, [tab, catalogue])
 
   // Low items first, then the rest, A–Z.
@@ -483,7 +483,7 @@ function QuickAdd() {
       <div className="flex items-center justify-between gap-2 px-3 pt-3">
         <h2 className="text-sm font-semibold">Browse and add</h2>
         <div className="flex rounded-lg bg-muted p-0.5 text-xs font-semibold">
-          {([["home", "At home"], ["list", "Grocery list"]] as const).map(([value, label]) => (
+          {([["home", "At home"], ["list", "Ready-made list"]] as const).map(([value, label]) => (
             <button
               key={value}
               onClick={() => setTab(value)}
@@ -497,7 +497,7 @@ function QuickAdd() {
 
       {tab === "home" ? (
         homeItems.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Use the grocery list instead.</p>
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Use the ready-made list instead.</p>
         ) : (
           <ul className="mt-2 max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
             {homeItems.map((i) => {

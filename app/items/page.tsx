@@ -91,7 +91,7 @@ export default function ItemsPage() {
             <div>
               <h1 className="text-xl font-semibold">Manage Items</h1>
               <p className="text-sm text-muted-foreground">
-                Add or update your kitchen stock
+                Add anything you keep at home
               </p>
             </div>
           </div>

@@ -14,8 +14,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'OneCart360 - Shared grocery & kitchen stock list for your family',
-  description: 'Track groceries and kitchen stock together with your family. See what is running low, invite family on WhatsApp and never run out of essentials again.',
+  title: 'OneCart360 - Shared list of everything at home for your family',
+  description: 'Track groceries, household items, gadgets and anything at home together with your family. See what is running low and never run out of essentials again.',
   icons: {
     icon: [
       { url: '/icon-32.png', sizes: '32x32', type: 'image/png' },

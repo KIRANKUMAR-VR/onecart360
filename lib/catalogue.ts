@@ -8,6 +8,9 @@ export const UNITS = [
   { value: "pack", label: "packs" },
   { value: "dozen", label: "dozen" },
   { value: "bunch", label: "bunch" },
+  { value: "pair", label: "pairs" },
+  { value: "box", label: "boxes" },
+  { value: "set", label: "sets" },
 ] as const
 
 export type Unit = (typeof UNITS)[number]["value"]
@@ -19,7 +22,7 @@ const UNIT_ALIASES: Record<string, Unit> = {
   liter: "L", liters: "L", litre: "L", litres: "L", l: "L",
   packet: "pack", packets: "pack", packs: "pack",
   piece: "pcs", pieces: "pcs", pc: "pcs", bottles: "pcs", bottle: "pcs",
-  cans: "pcs", can: "pcs", boxes: "pack", box: "pack",
+  cans: "pcs", can: "pcs", boxes: "box", pairs: "pair", sets: "set",
   kgs: "kg", gm: "g", gms: "g", grams: "g", gram: "g",
 }
 

@@ -178,7 +178,7 @@ export default function RecordShoppingPage() {
                   <span className="shrink-0 text-xs text-muted-foreground">{formatQuantity(i.quantity)} {i.unit} left</span>
                 </button>
               ))}
-              {productHits.length > 0 && <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From the grocery list</p>}
+              {productHits.length > 0 && <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From the ready-made list</p>}
               {productHits.map((p) => (
                 <button
                   key={p.id}
