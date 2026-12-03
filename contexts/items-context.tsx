@@ -2,6 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
+import {
+  enqueue, isNetworkError, isOffline, isTempId, readCache, readOutbox, tempId, writeCache, writeOutbox,
+  type QueuedEntry, type QueuedOp,
+} from "@/lib/offline"
 import { useHome } from "@/contexts/home-context"
 import { displayName, normaliseUnit } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
@@ -67,6 +71,13 @@ interface ItemsContextType {
   updateCartQuantity: (lineId: string, quantity: number) => Promise<void>
   removeFromCart: (lineId: string) => Promise<void>
   buyCartItems: (lines: { cartItemId: string; quantity: number }[], total: number | null) => Promise<void>
+  /** False while the phone has no connection. */
+  isOnline: boolean
+  /** Changes made offline that are waiting to be sent. */
+  pendingCount: number
+  /** Short note after offline changes were sent (or could not be). */
+  syncNote: string | null
+  clearSyncNote: () => void
   categories: string[]
   addItem: (
     name: string,
@@ -149,6 +160,160 @@ function num(v: number | string | null): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/** The same item with a new quantity (and its running-low state worked out again). */
+function withQuantity(item: PantryItemData, quantity: number): PantryItemData {
+  const q = Math.max(0, Number(quantity.toFixed(3)))
+  const isLow = q <= 0 || (item.lowLevel != null && q <= item.lowLevel)
+  return { ...item, quantity: q, inStock: !isLow }
+}
+
+/** Show a queued change on the stock list (the server repeats it when it is sent). */
+function applyItems(op: QueuedOp, items: PantryItemData[]): PantryItemData[] {
+  switch (op.kind) {
+    case "adjust":
+      return items.map((i) => (i.id === op.itemId ? withQuantity(i, i.quantity + op.delta) : i))
+    case "set":
+      return items.map((i) => (i.id === op.itemId ? withQuantity(i, op.quantity) : i))
+    case "buy":
+      return items.map((i) => {
+        const bought = op.lines
+          .filter((l) => l.itemId === i.id && l.unit === i.unit)
+          .reduce((sum, l) => sum + l.quantity, 0)
+        return bought > 0 ? withQuantity(i, i.quantity + bought) : i
+      })
+    default:
+      return items
+  }
+}
+
+/** Show a queued change on the cart. Lines added offline have temporary ids, so lines are also matched by item. */
+function applyCart(op: QueuedOp, cart: CartRow[], items: PantryItemData[]): CartRow[] {
+  const same = (r: CartRow, lineId: string, itemId: string | null) => r.id === lineId || (itemId !== null && r.item_id === itemId)
+  switch (op.kind) {
+    case "cartQty":
+      return cart.map((r) => (same(r, op.lineId, op.itemId) ? { ...r, quantity: op.quantity, edited_by_hand: true } : r))
+    case "cartRemove":
+      return cart.filter((r) => !same(r, op.lineId, op.itemId))
+    case "cartAdd": {
+      const existing = cart.find((r) => r.item_id === op.itemId)
+      if (existing) {
+        return cart.map((r) => (r === existing ? { ...r, quantity: Number(num(r.quantity) ?? 0) + op.quantity, edited_by_hand: true } : r))
+      }
+      const item = items.find((i) => i.id === op.itemId)
+      if (!item) return cart
+      return [
+        ...cart,
+        {
+          id: tempId(),
+          item_id: item.id,
+          product_id: item.productId ?? null,
+          name: item.name,
+          quantity: op.quantity,
+          unit: item.unit,
+          source: "manual",
+          edited_by_hand: true,
+          created_at: new Date().toISOString(),
+        },
+      ]
+    }
+    case "buy": {
+      let next = [...cart]
+      for (const l of op.lines) {
+        next = next.flatMap((r) => {
+          if (!same(r, l.lineId, l.itemId)) return [r]
+          const left = Number(((num(r.quantity) ?? 0) - l.quantity).toFixed(3))
+          return left > 0 ? [{ ...r, quantity: left }] : []
+        })
+      }
+      return next
+    }
+    default:
+      return cart
+  }
+}
+
+function applyLocal(op: QueuedOp, items: PantryItemData[], cart: CartRow[]): [PantryItemData[], CartRow[]] {
+  return [applyItems(op, items), applyCart(op, cart, items)]
+}
+
+type Supa = ReturnType<typeof createClient>
+
+/** Find the cart line now standing for a line seen offline (its id, or the same item). */
+async function findLine(supabase: Supa, homeId: string, lineId: string, itemId: string | null): Promise<string | null> {
+  if (!isTempId(lineId)) {
+    const { data, error } = await supabase.from("cart_items").select("id").eq("id", lineId).eq("home_id", homeId).maybeSingle()
+    if (error) throw error
+    if (data) return data.id as string
+  }
+  if (!itemId) return null
+  const { data, error } = await supabase.from("cart_items").select("id").eq("home_id", homeId).eq("item_id", itemId).maybeSingle()
+  if (error) throw error
+  return data ? (data.id as string) : null
+}
+
+/**
+ * Send one change made offline. Family members may have changed things
+ * meanwhile, so each change is applied to the home as it is now:
+ * - used / added stock is applied as a difference, so nobody's change is lost;
+ * - a cart line someone else already removed is simply skipped;
+ * - items bought offline whose cart line is gone still raise the stock.
+ */
+async function sendOp(supabase: Supa, entry: QueuedEntry): Promise<void> {
+  const { op, homeId } = entry
+  const check = (error: unknown) => {
+    if (error) throw error
+  }
+  switch (op.kind) {
+    case "adjust": {
+      const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: op.itemId, p_delta: op.delta })
+      return check(error)
+    }
+    case "set": {
+      const { error } = await supabase.rpc("set_item_quantity", { p_item_id: op.itemId, p_quantity: op.quantity })
+      return check(error)
+    }
+    case "cartAdd": {
+      const { error } = await supabase.rpc("add_to_cart", { p_home_id: homeId, p_quantity: op.quantity, p_item_id: op.itemId })
+      return check(error)
+    }
+    case "cartQty": {
+      const id = await findLine(supabase, homeId, op.lineId, op.itemId)
+      if (!id) return
+      const { error } = await supabase.from("cart_items").update({ quantity: op.quantity }).eq("id", id)
+      return check(error)
+    }
+    case "cartRemove": {
+      const id = await findLine(supabase, homeId, op.lineId, op.itemId)
+      if (!id) return
+      const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: id })
+      return check(error)
+    }
+    case "buy": {
+      const found: { cart_item_id: string; quantity: number }[] = []
+      for (const l of op.lines) {
+        const id = await findLine(supabase, homeId, l.lineId, l.itemId)
+        if (id) {
+          found.push({ cart_item_id: id, quantity: l.quantity })
+        } else if (l.itemId) {
+          const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: l.itemId, p_delta: l.quantity })
+          check(error)
+        }
+      }
+      if (found.length === 0) return
+      const { error } = await supabase.rpc("buy_cart_items", { p_home_id: homeId, p_lines: found, p_total: op.total })
+      return check(error)
+    }
+  }
+}
+
+/** Offline copy of one home's data. */
+interface SavedHome {
+  categories: CategoryRow[]
+  items: PantryItemData[]
+  cart: CartRow[]
+  recurring: RecurringRow[]
+}
+
 function toItem(row: ItemRow, categoryNames: Map<string, string>): PantryItemData {
   const quantity = num(row.quantity) ?? 0
   const lowLevel = num(row.low_level)
@@ -192,6 +357,12 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   const [categoryRows, setCategoryRows] = useState<CategoryRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isOnline, setIsOnline] = useState(true)
+  const [pendingCount, setPendingCount] = useState(0)
+  const [syncNote, setSyncNote] = useState<string | null>(null)
+  // Which home the data on screen belongs to (so the offline copy is never saved under the wrong home).
+  const loadedHomeRef = useRef<string | null>(null)
+  const syncingRef = useRef(false)
   const homeRef = useRef<string | null>(null)
   homeRef.current = homeId
   // Same list as categoryRows, updated synchronously so a bulk import creates each new category once.
@@ -233,11 +404,34 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       const names = new Map(cats.map((c) => [c.id, c.name]))
       catRef.current = cats
       setCategoryRows(cats)
-      setItems(((itemRes.data ?? []) as ItemRow[]).map((r) => toItem(r, names)))
-      setCartRows((cartRes.data ?? []) as CartRow[])
+      let loadedItems = ((itemRes.data ?? []) as ItemRow[]).map((r) => toItem(r, names))
+      let loadedCart = (cartRes.data ?? []) as CartRow[]
+      // Changes still waiting to be sent stay visible on top of the fresh data.
+      for (const e of readOutbox().filter((x) => x.homeId === homeId)) {
+        ;[loadedItems, loadedCart] = applyLocal(e.op, loadedItems, loadedCart)
+      }
+      setItems(loadedItems)
+      setCartRows(loadedCart)
       setRecurringRows((recRes.data ?? []) as unknown as RecurringRow[])
+      loadedHomeRef.current = homeId
     } catch (err) {
-      setError(messageOf(err, "Failed to load items"))
+      if (isNetworkError(err)) {
+        // No signal: show the copy saved the last time this home was loaded.
+        const saved = readCache<SavedHome>(`home.${homeId}`)
+        if (saved && homeRef.current === homeId) {
+          catRef.current = saved.categories
+          setCategoryRows(saved.categories)
+          setItems(saved.items)
+          setCartRows(saved.cart)
+          setRecurringRows(saved.recurring)
+          loadedHomeRef.current = homeId
+          setError(null)
+        } else {
+          setError("You're offline and this home hasn't been opened on this phone yet.")
+        }
+      } else {
+        setError(messageOf(err, "Failed to load items"))
+      }
     } finally {
       setIsLoading(false)
     }
@@ -255,6 +449,121 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onFocus)
     return () => document.removeEventListener("visibilitychange", onFocus)
   }, [fetchAll])
+
+  // Keep an offline copy of what is on screen, including changes made offline.
+  useEffect(() => {
+    if (!homeId || loadedHomeRef.current !== homeId) return
+    writeCache(`home.${homeId}`, { categories: categoryRows, items, cart: cartRows, recurring: recurringRows })
+  }, [homeId, categoryRows, items, cartRows, recurringRows])
+
+  // Online / offline.
+  useEffect(() => {
+    const update = () => setIsOnline(!isOffline())
+    update()
+    setPendingCount(readOutbox().length)
+    window.addEventListener("online", update)
+    window.addEventListener("offline", update)
+    return () => {
+      window.removeEventListener("online", update)
+      window.removeEventListener("offline", update)
+    }
+  }, [])
+
+  // Live updates: when anyone in the home changes stock, the cart or regular
+  // items, reload (debounced so a burst of changes means one reload).
+  useEffect(() => {
+    if (!homeId || !isOnline) return
+    const supabase = createClient()
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const refresh = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (!syncingRef.current) void fetchAll()
+      }, 400)
+    }
+    const channel = supabase
+      .channel(`home-${homeId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "inventory_items", filter: `home_id=eq.${homeId}` }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "inventory_items", filter: `home_id=eq.${homeId}` }, refresh)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "inventory_items" }, refresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "cart_items", filter: `home_id=eq.${homeId}` }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "cart_items", filter: `home_id=eq.${homeId}` }, refresh)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "cart_items" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "recurring_rules" }, refresh)
+      .subscribe()
+    return () => {
+      if (timer) clearTimeout(timer)
+      void supabase.removeChannel(channel)
+    }
+  }, [homeId, isOnline, fetchAll])
+
+  // Send changes made offline, in the order they were made.
+  const syncOutbox = useCallback(async () => {
+    if (syncingRef.current || isOffline()) return
+    const queue = readOutbox()
+    if (queue.length === 0) return
+    syncingRef.current = true
+    const supabase = createClient()
+    let sent = 0
+    const problems: string[] = []
+    let remaining = [...queue]
+    try {
+      for (const entry of queue) {
+        try {
+          await sendOp(supabase, entry)
+          sent += 1
+        } catch (err) {
+          if (isNetworkError(err)) break // signal dropped again: keep the rest for later
+          problems.push(messageOf(err, "a change could not be saved"))
+        }
+        remaining = remaining.filter((e) => e.id !== entry.id)
+        writeOutbox(remaining)
+      }
+    } finally {
+      syncingRef.current = false
+      setPendingCount(readOutbox().length)
+    }
+    if (sent || problems.length) {
+      setSyncNote(
+        problems.length
+          ? `${sent} offline change${sent === 1 ? "" : "s"} saved; ${problems.length} could not be saved (${problems[0]}).`
+          : `${sent} offline change${sent === 1 ? "" : "s"} saved.`,
+      )
+      await fetchAll()
+    }
+  }, [fetchAll])
+
+  useEffect(() => {
+    if (isOnline) void syncOutbox()
+  }, [isOnline, syncOutbox])
+
+  /** Queue a change made offline and show it straight away. */
+  const queueOffline = (op: QueuedOp) => {
+    const hid = requireHome()
+    enqueue(hid, op)
+    setPendingCount(readOutbox().length)
+    const itemsNow = items
+    setItems((prev) => applyItems(op, prev))
+    setCartRows((prev) => applyCart(op, prev, itemsNow))
+  }
+
+  /** Run online, or queue when offline / the connection drops mid-call. */
+  const runOrQueue = async (op: QueuedOp, online: () => Promise<void>) => {
+    if (isOffline()) {
+      queueOffline(op)
+      return
+    }
+    try {
+      await online()
+    } catch (err) {
+      if (isNetworkError(err)) queueOffline(op)
+      else throw err
+    }
+  }
+
+  const needsConnection = () => {
+    if (isOffline()) throw new Error("You're offline. This needs a connection — try again when you're back online.")
+  }
 
   const requireHome = (): string => {
     if (!homeId) throw new Error("Create or choose a home first")
@@ -319,6 +628,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     productId?: string,
     levels?: { lowLevel: number | null; targetLevel: number | null },
   ) => {
+    needsConnection()
     const hid = requireHome()
     const products = await fetchProducts(productId ? [productId] : [])
     const row = await buildRow({ name, quantity, unit, category, productId, ...levels }, hid, products)
@@ -329,6 +639,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   }
 
   const addItems = async (newItems: NewItem[]) => {
+    needsConnection()
     const hid = requireHome()
     if (newItems.length === 0) return
     const products = await fetchProducts(newItems.flatMap((it) => (it.productId ? [it.productId] : [])))
@@ -341,6 +652,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   }
 
   const updateItem = async (id: string, name: string, quantity: number, unit: string, category: string) => {
+    needsConnection()
     const current = items.find((i) => i.id === id)
     if (!current) throw new Error("Item not found")
     const supabase = createClient()
@@ -360,24 +672,27 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     await fetchAll()
   }
 
-  const adjust = async (id: string, delta: number) => {
-    const supabase = createClient()
-    const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: id, p_delta: delta })
-    if (error) throw new Error(messageOf(error, "Failed to change quantity"))
-    await fetchAll()
-  }
+  const adjust = (id: string, delta: number) =>
+    runOrQueue({ kind: "adjust", itemId: id, delta }, async () => {
+      const supabase = createClient()
+      const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: id, p_delta: delta })
+      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to change quantity"))
+      await fetchAll()
+    })
 
   const increaseQuantity = (id: string) => adjust(id, 1)
   const decreaseQuantity = (id: string) => adjust(id, -1)
 
-  const setQuantity = async (id: string, quantity: number) => {
-    const supabase = createClient()
-    const { error } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: Math.max(0, quantity) })
-    if (error) throw new Error(messageOf(error, "Failed to update quantity"))
-    await fetchAll()
-  }
+  const setQuantity = (id: string, quantity: number) =>
+    runOrQueue({ kind: "set", itemId: id, quantity: Math.max(0, quantity) }, async () => {
+      const supabase = createClient()
+      const { error } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: Math.max(0, quantity) })
+      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to update quantity"))
+      await fetchAll()
+    })
 
   const saveItemSettings = async (id: string, settings: ItemSettings) => {
+    needsConnection()
     const { lowLevel, targetLevel } = settings
     if (lowLevel !== null && targetLevel !== null && targetLevel < lowLevel) {
       throw new Error("The full level should be at least the low level")
@@ -397,6 +712,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
   }
 
   const saveRecurring = async (itemId: string, input: RecurringInput | null) => {
+    needsConnection()
     const supabase = createClient()
     if (!input) {
       const { error } = await supabase.from("recurring_rules").delete().eq("item_id", itemId)
@@ -425,48 +741,76 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
 
   const addToCart = async (input: { quantity: number; itemId?: string; productId?: string; name?: string; unit?: string }) => {
     const hid = requireHome()
-    const supabase = createClient()
-    const { error } = await supabase.rpc("add_to_cart", {
-      p_home_id: hid,
-      p_quantity: input.quantity,
-      p_item_id: input.itemId ?? null,
-      p_product_id: input.productId ?? null,
-      p_name: input.name ?? null,
-      p_unit: input.unit ? normaliseUnit(input.unit) : null,
-    })
-    if (error) throw new Error(messageOf(error, "Failed to add to cart"))
-    await fetchAll()
+    const online = async () => {
+      const supabase = createClient()
+      const { error } = await supabase.rpc("add_to_cart", {
+        p_home_id: hid,
+        p_quantity: input.quantity,
+        p_item_id: input.itemId ?? null,
+        p_product_id: input.productId ?? null,
+        p_name: input.name ?? null,
+        p_unit: input.unit ? normaliseUnit(input.unit) : null,
+      })
+      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to add to cart"))
+      await fetchAll()
+    }
+    // Items already at home can be added offline; new things need a connection.
+    if (input.itemId) return runOrQueue({ kind: "cartAdd", itemId: input.itemId, quantity: input.quantity }, online)
+    needsConnection()
+    return online()
   }
+
+  const lineItem = (lineId: string) => cartRows.find((r) => r.id === lineId)?.item_id ?? null
 
   const updateCartQuantity = async (lineId: string, quantity: number) => {
     if (!(quantity > 0)) throw new Error("Enter a quantity above zero")
-    const supabase = createClient()
-    const { error } = await supabase.from("cart_items").update({ quantity }).eq("id", lineId)
-    if (error) throw new Error(messageOf(error, "Failed to update the cart"))
-    setCartRows((prev) => prev.map((r) => (r.id === lineId ? { ...r, quantity, edited_by_hand: true } : r)))
+    const op: QueuedOp = { kind: "cartQty", lineId, itemId: lineItem(lineId), quantity }
+    if (isTempId(lineId)) return queueOffline(op)
+    return runOrQueue(op, async () => {
+      const supabase = createClient()
+      const { error } = await supabase.from("cart_items").update({ quantity }).eq("id", lineId)
+      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to update the cart"))
+      setCartRows((prev) => prev.map((r) => (r.id === lineId ? { ...r, quantity, edited_by_hand: true } : r)))
+    })
   }
 
   const removeFromCart = async (lineId: string) => {
-    const supabase = createClient()
-    const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: lineId })
-    if (error) throw new Error(messageOf(error, "Failed to remove from cart"))
-    setCartRows((prev) => prev.filter((r) => r.id !== lineId))
+    const op: QueuedOp = { kind: "cartRemove", lineId, itemId: lineItem(lineId) }
+    if (isTempId(lineId)) return queueOffline(op)
+    return runOrQueue(op, async () => {
+      const supabase = createClient()
+      const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: lineId })
+      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to remove from cart"))
+      setCartRows((prev) => prev.filter((r) => r.id !== lineId))
+    })
   }
 
   const buyCartItems = async (lines: { cartItemId: string; quantity: number }[], total: number | null) => {
     const hid = requireHome()
     if (lines.length === 0) throw new Error("Choose at least one item")
-    const supabase = createClient()
-    const { error } = await supabase.rpc("buy_cart_items", {
-      p_home_id: hid,
-      p_lines: lines.map((l) => ({ cart_item_id: l.cartItemId, quantity: l.quantity })),
-      p_total: total,
+    const op: QueuedOp = {
+      kind: "buy",
+      total,
+      lines: lines.map((l) => {
+        const row = cartRows.find((r) => r.id === l.cartItemId)
+        return { lineId: l.cartItemId, itemId: row?.item_id ?? null, quantity: l.quantity, unit: row?.unit ?? "", name: row?.name ?? "" }
+      }),
+    }
+    if (lines.some((l) => isTempId(l.cartItemId))) return queueOffline(op)
+    return runOrQueue(op, async () => {
+      const supabase = createClient()
+      const { error } = await supabase.rpc("buy_cart_items", {
+        p_home_id: hid,
+        p_lines: lines.map((l) => ({ cart_item_id: l.cartItemId, quantity: l.quantity })),
+        p_total: total,
+      })
+      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to mark items bought"))
+      await fetchAll()
     })
-    if (error) throw new Error(messageOf(error, "Failed to mark items bought"))
-    await fetchAll()
   }
 
   const deleteItem = async (id: string) => {
+    needsConnection()
     const supabase = createClient()
     const { error } = await supabase.from("inventory_items").delete().eq("id", id)
     if (error) throw new Error(messageOf(error, "Failed to delete item"))
@@ -482,10 +826,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     const quantity = inStock
       ? current.targetLevel ?? Math.max(1, (current.lowLevel ?? 0) + 1)
       : 0
-    const supabase = createClient()
-    const { error } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: quantity })
-    if (error) throw new Error(messageOf(error, "Failed to update stock status"))
-    await fetchAll()
+    await setQuantity(id, quantity)
   }
 
   const itemNames = new Map(items.map((i) => [i.id, i.name]))
@@ -535,6 +876,10 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
         updateCartQuantity,
         removeFromCart,
         buyCartItems,
+        isOnline,
+        pendingCount,
+        syncNote,
+        clearSyncNote: () => setSyncNote(null),
         categories,
         addItem,
         addItems,

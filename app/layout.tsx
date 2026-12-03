@@ -4,6 +4,8 @@ import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { ItemsProvider } from '@/contexts/items-context'
 import { HomeProvider } from '@/contexts/home-context'
+import { OfflineBanner } from '@/components/offline-banner'
+import { ServiceWorker } from '@/components/service-worker'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -40,8 +42,10 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <HomeProvider>
           <ItemsProvider>
+            <OfflineBanner />
             {children}
           </ItemsProvider>
+          <ServiceWorker />
         </HomeProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
         <SpeedInsights />
