@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
 import { ModeSwitch } from "@/components/mode-switch"
 import { DashboardMenu } from "@/components/dashboard-menu"
+import { AlertsToggle } from "@/components/alerts-toggle"
 import {
   ORDER_SELECT, availableCount, expiresIn, isExpired, isOpen, messageOf, orderRef, orderTotal, rupees, timeAgo,
   type StoreOrder,
@@ -181,6 +182,8 @@ export function StoreDashboard() {
             <Switch checked={shop.accepting_orders} onCheckedChange={toggleOpen} disabled={toggling} aria-label="Open for orders" />
           </Card>
         )}
+
+        <AlertsToggle who="store" />
 
         {loading ? (
           <div className="flex flex-col gap-2">{[1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}</div>

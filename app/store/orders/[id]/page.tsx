@@ -17,6 +17,7 @@ import {
   type OrderLine, type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
+import { notifyOrder } from "@/lib/notify"
 
 interface Draft {
   available: boolean | null
@@ -136,6 +137,7 @@ export default function StoreOrderPage() {
     })
     setBusy(false)
     if (error) return setError(messageOf(error, "Could not send. Please try again."))
+    notifyOrder("order_quoted", order.id)
     setEditing(false)
     await load()
   }
@@ -146,6 +148,7 @@ export default function StoreOrderPage() {
     const { error } = await createClient().rpc("store_decline", { p_order_id: order.id, p_reason: reason })
     setBusy(false)
     if (error) return setError(messageOf(error, "Could not update. Please try again."))
+    notifyOrder("order_declined", order.id)
     router.push("/store")
   }
 

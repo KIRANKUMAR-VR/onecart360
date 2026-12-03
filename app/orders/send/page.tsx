@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatQuantity } from "@/lib/catalogue"
 import { messageOf } from "@/lib/orders"
+import { notifyOrder } from "@/lib/notify"
 import { cn } from "@/lib/utils"
 
 interface NearStore {
@@ -82,13 +83,14 @@ export default function SendToStoresPage() {
     if (lines.length === 0) return setError("The cart is empty.")
     if (chosen.size === 0) return setError("Choose at least one store.")
     setSending(true)
-    const { error } = await createClient().rpc("send_cart_to_stores", {
+    const { data: batchId, error } = await createClient().rpc("send_cart_to_stores", {
       p_home_id: homeId,
       p_store_ids: [...chosen],
       p_cart_item_ids: only ? lines.map((l) => l.id) : null,
     })
     setSending(false)
     if (error) return setError(messageOf(error, "Could not send. Please try again."))
+    if (typeof batchId === "string") notifyOrder("order_sent", batchId)
     router.push("/orders?sent=1")
   }
 

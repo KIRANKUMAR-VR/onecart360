@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     'Learn how OneCart360 collects, uses, and protects your personal information. Our privacy policy explains your rights and how we handle your data.',
 }
 
-const LAST_UPDATED = 'May 15, 2026'
+const LAST_UPDATED = 'December 3, 2026'
 
 const sections = [
   {
@@ -30,6 +30,10 @@ const sections = [
             <li>Your home&apos;s name, and its address and pincode if you add them</li>
             <li>Family members you add: their names, and their mobile number or email if you enter them</li>
             <li>Items, stock levels, expiry dates, shopping cart and purchases recorded in the app</li>
+            <li>Store orders you send: the items, the stores you chose, their replies and your decision</li>
+            <li>If you run a store: shop name, owner name, phone, address, map location, delivery distance, opening hours and UPI ID</li>
+            <li>Shops you suggest to us: the name, phone and area you enter</li>
+            <li>If you turn on order alerts: a notification address for that phone or browser</li>
             <li>App usage patterns and feature interactions</li>
             <li>Device and browser information</li>
           </ul>
@@ -47,7 +51,9 @@ const sections = [
           <li>Provide and continuously improve our services</li>
           <li>Manage your account and authenticate your identity</li>
           <li>Share your home&apos;s stock list and shopping cart with the family members you invite</li>
-          <li>Send account emails, such as sign-up confirmation and password reset (we do not send alerts or marketing messages)</li>
+          <li>Send account emails, such as sign-up confirmation and password reset</li>
+          <li>Send phone alerts about store orders, only if you turn them on (no marketing messages)</li>
+          <li>Show approved stores near your home, using your home&apos;s map location or pincode</li>
           <li>Enhance and personalise your user experience</li>
           <li>Analyse usage trends to improve app functionality</li>
         </ul>
@@ -62,7 +68,15 @@ const sections = [
         <p className="font-medium text-foreground">We do not sell your personal data.</p>
         <p>We may share data in the following limited circumstances:</p>
         <ul className="list-disc list-inside space-y-1">
-          <li>With trusted service providers (e.g. cloud hosting, analytics platforms)</li>
+          <li>
+            With stores you send your list to: a store sees only the items and quantities. Only after
+            you approve a store&apos;s reply does that store see the name and mobile number of the person
+            who approved it and your home&apos;s address and map location, so it can deliver. Other stores
+            never see them.
+          </li>
+          <li>With families, if you run an approved store: your shop&apos;s name, phone, address, opening hours and UPI ID</li>
+          <li>With the OneCart360 team, to approve stores and to contact shops you suggest</li>
+          <li>With trusted service providers (e.g. cloud hosting, analytics platforms, and the phone or browser maker&apos;s notification service for alerts)</li>
           <li>If required by applicable law or legal process</li>
           <li>To protect the rights, safety, or property of OneCart360 or its users</li>
         </ul>

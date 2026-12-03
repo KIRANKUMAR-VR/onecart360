@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeft, Clock, MapPin, MessageCircle, Phone, Star, Store as StoreIcon } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { useFeature } from "@/lib/features"
+import { SuggestStore } from "@/components/suggest-store"
 import { useItems } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -27,7 +28,7 @@ const INVITE_TEXT =
   "Hi! Our family uses OneCart360 for our shopping list. Join as a store and get orders from homes near you: https://www.onecart360.com/store"
 
 export default function StoresNearPage() {
-  const { currentHome, canPlaceOrders } = useHome()
+  const { currentHome, canPlaceOrders, userId } = useHome()
   const storeInvite = useFeature("store_invite")
   const { isOnline } = useItems()
   const homeId = currentHome?.id ?? null
@@ -162,7 +163,7 @@ export default function StoresNearPage() {
                 </Button>
               </>
             ) : (
-              <p className="max-w-xs text-sm text-muted-foreground">We&apos;re adding trusted stores area by area. Stores near you will show up here.</p>
+              <p className="max-w-xs text-sm text-muted-foreground">We&apos;re adding trusted stores area by area. Tell us about the shops you use and we&apos;ll bring them in.</p>
             )}
           </Card>
         ) : (
@@ -188,6 +189,9 @@ export default function StoresNearPage() {
             </p>
             )}
           </>
+        )}
+        {currentHome && !loading && (hasLocation || stores.length > 0) && (
+          <SuggestStore homeId={currentHome.id} userId={userId} pincode={currentHome.pincode} />
         )}
       </div>
     </main>
