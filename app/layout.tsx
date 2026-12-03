@@ -7,6 +7,7 @@ import { HomeProvider } from '@/contexts/home-context'
 import { OfflineBanner } from '@/components/offline-banner'
 import { ServiceWorker } from '@/components/service-worker'
 import { InstallPrompt } from '@/components/install-prompt'
+import { UpdatePrompt } from '@/components/update-prompt'
 import Script from 'next/script'
 import './globals.css'
 
@@ -48,6 +49,7 @@ export default function RootLayout({
         </Script>
         <HomeProvider>
           <ItemsProvider>
+            <UpdatePrompt />
             <OfflineBanner />
             {children}
           </ItemsProvider>
