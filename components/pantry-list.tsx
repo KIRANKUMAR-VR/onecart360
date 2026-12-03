@@ -27,7 +27,7 @@ export function PantryList({ items, onIncrease, onDecrease, onDelete, onEdit, on
           </EmptyMedia>
           <EmptyTitle>No items added yet</EmptyTitle>
           <EmptyDescription>
-            Start by adding items to your kitchen stock using the form above.
+            Start by adding things you keep at home using the form above.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

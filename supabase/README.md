@@ -22,6 +22,7 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261203150000_store_accounts.sql` | Phase 6a: stores become accounts approved by OneCart360; a home's usual stores; approved stores near a home; admin review; signed-out shared-cart page closed |
 | `20261203160000_store_orders.sql` | Phase 6b: families send their cart to up to 3 stores; stores reply per item with prices; the family approves one (address and phone shared only then); open/closed switch; old shared-cart table removed |
 | `20261203170000_feature_switches.sql` | App-wide on/off switches set by admins: WhatsApp cart share and WhatsApp store invite (both start off) |
+| `20261203180000_beyond_groceries.sql` | Not only groceries: units pair, box and set; six new categories (gadgets, stationery, kitchenware, tools, clothing, toys and books) with 53 ready-made items |
 
 The rules follow "OneCart360 — Product Requirements & Design (v1)".
 The live site uses the Mumbai project (`onecart360-mumbai`). The old `onecart360` project (us-east-1) is paused and due to be deleted.

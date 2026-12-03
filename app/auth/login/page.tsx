@@ -123,7 +123,7 @@ export default function Page() {
             <div className="mb-5">
               <h2 className="text-xl font-bold text-foreground">Welcome Back</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                Log in to manage your household pantry
+                Log in to see everything at home with your family
               </p>
             </div>
 

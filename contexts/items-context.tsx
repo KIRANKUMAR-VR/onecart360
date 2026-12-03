@@ -16,7 +16,7 @@ export interface NewItem {
   unit: string
   category?: string
   productId?: string
-  /** Levels typed by the person; when absent, the grocery list's defaults are used. */
+  /** Levels typed by the person; when absent, the ready-made list's defaults are used. */
   lowLevel?: number | null
   targetLevel?: number | null
 }

@@ -67,8 +67,8 @@ const features = [
   },
   {
     icon: Search,
-    title: 'Ready-made Indian grocery list',
-    copy: 'Hundreds of everyday items — dals, atta, rice, masalas, oils, dairy and more. Type a few letters, or tick a starter checklist.',
+    title: 'Ready-made list, or add anything',
+    copy: 'Hundreds of everyday items — dals, atta, masalas, dairy, cleaning, stationery, batteries, bulbs and more. Add anything else with your own categories.',
   },
   {
     icon: Smartphone,
@@ -81,13 +81,13 @@ const steps = [
   { n: '01', icon: Home, title: 'Create your home', copy: 'Give your home a name and tick the items you usually keep from the starter checklist.' },
   { n: '02', icon: MessageCircle, title: 'Invite your family', copy: 'Send each member their own invite link on WhatsApp. Choose who is allowed to place orders.' },
   { n: '03', icon: Minus, title: 'Update as you use', copy: 'Tap − when something is used up. Low items and regulars go into the cart by themselves.' },
-  { n: '04', icon: ShoppingCart, title: 'Shop from the cart', copy: 'Share the list on WhatsApp, tick what you bought, and stock updates for the whole family.' },
+  { n: '04', icon: ShoppingCart, title: 'Shop from the cart', copy: 'Send the list to stores near you or shop yourself, tick what you bought, and stock updates for the whole family.' },
 ]
 
 const comingSoon = [
   { icon: Store, title: 'Order from stores near you', copy: 'Send your cart to approved kirana stores nearby. They tick what they have and quote prices; you approve, they deliver.' },
-  { icon: Scale, title: 'Compare before you buy', copy: 'Check price and freshness across online grocery apps before placing an order.' },
-  { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the grocery delivery app you already use.' },
+  { icon: Scale, title: 'Compare before you buy', copy: 'Check prices across online shopping and quick-delivery apps before placing an order.' },
+  { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the delivery app you already use.' },
 ]
 
 const stockRows = [
@@ -126,10 +126,10 @@ export function LandingPage() {
               <Sparkles className="size-3.5" /> Made for Indian homes
             </div>
             <h1 className="max-w-[650px] text-balance text-[2.35rem] font-semibold leading-[1.08] tracking-[-0.045em] min-[400px]:text-[2.8rem] sm:text-6xl lg:text-[4.2rem]">
-              Never run out of <span className="text-primary">kitchen essentials</span> again.
+              Never run out of <span className="text-primary">home essentials</span> again.
             </h1>
             <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
-              OneCart360 is a shared grocery and kitchen stock list for your whole family. Everyone sees what is at home, what is running low and what needs to be bought.
+              OneCart360 is a shared list of everything at home — groceries, household items, gadgets and more — for your whole family. Everyone sees what is at home, what is running low and what needs to be bought.
             </p>
             <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground/90">
               No more calling home from the shop, buying the same thing twice or finding the dal tin empty.
@@ -155,7 +155,7 @@ export function LandingPage() {
               <div className="flex items-center justify-between border-b border-border/70 pb-5">
                 <div className="flex items-center gap-3">
                   <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Home className="size-5" /></span>
-                  <div><p className="text-xs text-muted-foreground">Our home · 4 members</p><p className="font-semibold tracking-tight">Kitchen stock</p></div>
+                  <div><p className="text-xs text-muted-foreground">Our home · 4 members</p><p className="font-semibold tracking-tight">Home stock</p></div>
                 </div>
                 <div className="flex -space-x-2">
                   {['A', 'R', 'M', 'S'].map((initial, i) => <span key={initial} className={`flex size-7 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold ${['bg-emerald-100 text-emerald-800', 'bg-amber-100 text-amber-800', 'bg-sky-100 text-sky-800', 'bg-rose-100 text-rose-800'][i]}`}>{initial}</span>)}
@@ -194,7 +194,7 @@ export function LandingPage() {
         <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:gap-20">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Sound familiar?</p>
-            <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Running a kitchen together shouldn&apos;t mean guessing.</h2>
+            <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Running a home together shouldn&apos;t mean guessing.</h2>
             <p className="mt-4 max-w-lg leading-7 text-muted-foreground">When the shopping list lives in one person&apos;s head, things get missed. OneCart360 puts it in one place the whole family can see.</p>
           </div>
           <ul className="grid gap-3">
@@ -227,7 +227,7 @@ export function LandingPage() {
           <div className="mx-auto mb-11 max-w-xl text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Up and running in minutes</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">How it works</h2>
-            <p className="mt-3 text-muted-foreground">Four steps from an empty list to a kitchen that keeps itself in check.</p>
+            <p className="mt-3 text-muted-foreground">Four steps from an empty list to a home that keeps itself in check.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map(({ n, icon: Icon, title, copy }) => <article key={n} className="rounded-2xl border border-border/70 bg-white p-6 sm:p-7">
@@ -263,7 +263,7 @@ export function LandingPage() {
           <div className="flex items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Store className="size-5" /></span>
             <div>
-              <p className="font-semibold">Own a kirana or grocery store?</p>
+              <p className="font-semibold">Own a kirana or local shop?</p>
               <p className="text-sm text-muted-foreground">Join OneCart360 and get shopping lists from families near you.</p>
             </div>
           </div>
@@ -274,7 +274,7 @@ export function LandingPage() {
       {/* Final call to action */}
       <section className="px-4 pb-16 sm:px-8 sm:pb-20">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[1.75rem] bg-[#173c2b] px-5 py-8 text-white sm:px-10 sm:py-10 md:flex-row md:items-center md:py-12">
-          <div><p className="text-sm font-medium text-emerald-200">Your family&apos;s kitchen, in one list</p><h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-tight sm:text-3xl">Set up your home and invite your family today.</h2></div>
+          <div><p className="text-sm font-medium text-emerald-200">Everything at home, in one list</p><h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-tight sm:text-3xl">Set up your home and invite your family today.</h2></div>
           <Link href="/auth/sign-up" className="w-full md:w-auto"><Button size="lg" className="h-12 w-full bg-white px-6 font-semibold text-[#173c2b] hover:bg-emerald-50 md:w-auto">Create your home <ArrowRight className="ml-2 size-4" /></Button></Link>
         </div>
       </section>
