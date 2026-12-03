@@ -17,6 +17,8 @@ import { useHome } from "@/contexts/home-context"
 import { expiryLabel, expiryState, formatQuantity, stepFor } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
 import { ItemSheet } from "@/components/item-sheet"
+import { ModeSwitch } from "@/components/mode-switch"
+import { OrderRepliesBanner } from "@/components/order-replies-banner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
@@ -158,7 +160,7 @@ function SkeletonCard() {
 
 export default function Dashboard() {
   const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading: itemsLoading, error } = useItems()
-  const { homes, userId, accountDeletedAt, isLoading: homesLoading } = useHome()
+  const { homes, userId, accountDeletedAt, myStore, isLoading: homesLoading } = useHome()
   // Show the loading skeleton until both the home and its items are known.
   const isLoading = itemsLoading || homesLoading
   const router = useRouter()
@@ -169,6 +171,12 @@ export default function Dashboard() {
     const token = getPendingInvite()
     if (token) router.replace(`/invite/${token}`)
   }, [userId, router])
+
+  // A shop owner without a home of their own goes straight to their store.
+  const storeOnly = !homesLoading && homes.length === 0 && Boolean(myStore) && !accountDeletedAt
+  useEffect(() => {
+    if (storeOnly) router.replace("/store")
+  }, [storeOnly, router])
   const isMobile = useIsMobile()
   const [stockInOpen, setStockInOpen] = useState(true)
   const [stockOutOpen, setStockOutOpen] = useState(true)
@@ -208,6 +216,8 @@ export default function Dashboard() {
   if (!homesLoading && accountDeletedAt) {
     return <RestoreAccount deletedAt={accountDeletedAt} />
   }
+
+  if (storeOnly) return null
 
   if (!homesLoading && homes.length === 0) {
     return <NoHomeYet />
@@ -292,10 +302,13 @@ export default function Dashboard() {
               )}
             </div>
           )}
+          <ModeSwitch active="home" className="mt-3" />
         </div>
       </header>
 
       <div className="max-w-lg mx-auto px-4 pt-4 flex flex-col gap-4">
+
+        <OrderRepliesBanner />
 
         {/* ── Search + Filter ── */}
         {!isLoading && items.length > 0 && (

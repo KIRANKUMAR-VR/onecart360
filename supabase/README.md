@@ -20,6 +20,7 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261203130000_realtime_live_updates.sql` | Live updates: stock, cart and regular items are published to Supabase Realtime |
 | `20261203140000_record_shopping.sql` | Record shopping done without the cart: partly bought cart lines stay, no future dates, activity lists the items |
 | `20261203150000_store_accounts.sql` | Phase 6a: stores become accounts approved by OneCart360; a home's usual stores; approved stores near a home; admin review; signed-out shared-cart page closed |
+| `20261203160000_store_orders.sql` | Phase 6b: families send their cart to up to 3 stores; stores reply per item with prices; the family approves one (address and phone shared only then); open/closed switch; old shared-cart table removed |
 
 The rules follow "OneCart360 — Product Requirements & Design (v1)".
 The live site uses the Mumbai project (`onecart360-mumbai`). The old `onecart360` project (us-east-1) is paused and due to be deleted.

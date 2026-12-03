@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import {
-  ArrowLeft, Check, Crown, History, Minus, PackagePlus, PackageX, Pencil, Plus, ShoppingCart, UserPlus, X,
+  ArrowLeft, Check, Crown, History, Minus, PackagePlus, PackageX, Pencil, Plus, Send, ShoppingCart, Store, UserPlus, X,
 } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
@@ -60,6 +60,12 @@ function describe(r: Row): { icon: typeof Plus; text: string; tone: string } {
       const total = d.total != null && d.total !== "" ? ` · ₹${n(d.total)}` : ""
       return { icon: Check, text: `recorded shopping: ${list}${total}`, tone: "bg-emerald-50 text-emerald-700" }
     }
+    case "order_sent": {
+      const names = Array.isArray(d.stores) ? (d.stores as string[]) : []
+      return { icon: Send, text: `sent ${d.lines ?? "the"} cart item${Number(d.lines) === 1 ? "" : "s"} to ${names.join(", ") || "stores"}`, tone: "bg-primary/10 text-primary" }
+    }
+    case "order_accepted":
+      return { icon: Store, text: `approved ${typeof d.store === "string" ? d.store : "a store"}'s reply · ₹${n(d.total)}`, tone: "bg-emerald-50 text-emerald-700" }
     case "member_joined":
       return { icon: UserPlus, text: `joined the home`, tone: "bg-violet-50 text-violet-700" }
     case "owner_changed":

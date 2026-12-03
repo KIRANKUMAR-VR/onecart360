@@ -19,6 +19,7 @@ interface NearStore {
   delivery_km: number | string
   distance_km: number | string | null
   saved: boolean
+  accepting_orders: boolean
 }
 
 const INVITE_TEXT =
@@ -91,7 +92,10 @@ export default function StoresNearPage() {
           {s.open_hours && (
             <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3 w-3" /> {s.open_hours}</p>
           )}
-          <p className="mt-0.5 text-xs text-muted-foreground">Delivers up to {Number(s.delivery_km)} km</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Delivers up to {Number(s.delivery_km)} km
+            {!s.accepting_orders && <span className="ml-1 font-medium text-amber-700">· Closed today</span>}
+          </p>
         </div>
       </div>
       <div className="mt-3 flex gap-2">
@@ -126,7 +130,7 @@ export default function StoresNearPage() {
 
       <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 pt-4">
         <p className="text-sm text-muted-foreground">
-          Stores approved by OneCart360 that deliver to your home. Soon you&apos;ll be able to send your cart to them and get their prices.
+          Stores approved by OneCart360 that deliver to your home. Send your cart to up to 3 of them from the cart page and compare their prices.
         </p>
         {!canPlaceOrders && currentHome && (
           <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">Only the home owner and members who can place orders can save stores.</p>

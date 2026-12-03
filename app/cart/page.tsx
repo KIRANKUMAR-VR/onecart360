@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
-  ArrowLeft, Check, Copy, MessageCircle, Minus, Plus, Repeat, Search, ShoppingCart, TriangleAlert, X,
+  ArrowLeft, Check, Copy, MessageCircle, Minus, Plus, Repeat, Search, ShoppingCart, Store, TriangleAlert, X,
 } from "lucide-react"
 import { useItems, type CartLine } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
@@ -583,7 +583,7 @@ function QuickAdd() {
 // ── Page ───────────────────────────────────────────────────────────────────
 export default function CartPage() {
   const { cart, isLoading, error } = useItems()
-  const { currentHome } = useHome()
+  const { currentHome, canPlaceOrders } = useHome()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [buyOpen, setBuyOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -694,13 +694,30 @@ export default function CartPage() {
             <p className="text-xs text-muted-foreground">
               Tick what you have bought, then tap “Mark bought”. Anyone in the home can do this.
             </p>
+            {canPlaceOrders && (
+              <Link
+                href={selectedLines.length > 0 ? `/orders/send?lines=${selectedLines.map((l) => l.id).join(",")}` : "/orders/send"}
+                className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 transition-colors hover:bg-primary/10"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Store className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">
+                    {selectedLines.length > 0 ? `Send ${selectedLines.length} ticked item${selectedLines.length === 1 ? "" : "s"} to stores` : "Send this list to stores near you"}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">Up to 3 stores reply with prices — you pick one.</span>
+                </span>
+              </Link>
+            )}
           </>
         )}
 
         {!(isLoading && cart.length === 0) && <QuickAdd />}
 
         <p className="text-center text-xs text-muted-foreground">
-          Bought something that wasn&apos;t in the cart?{" "}
+          <Link href="/orders" className="font-semibold text-primary underline-offset-4 hover:underline">Store orders</Link>
+          {" · "}Bought something that wasn&apos;t in the cart?{" "}
           <Link href="/purchases/new" className="font-semibold text-primary underline-offset-4 hover:underline">Record shopping</Link>
         </p>
       </div>
