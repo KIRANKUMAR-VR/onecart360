@@ -86,8 +86,8 @@ const steps = [
 
 const comingSoon = [
   { icon: Store, title: 'Order from stores near you', copy: 'Send your cart to approved kirana stores nearby. They tick what they have and quote prices; you approve, they deliver.' },
-  { icon: Scale, title: 'Compare before you buy', copy: 'Check price and freshness across online grocery apps before placing an order.' },
-  { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the grocery delivery app you already use.' },
+  { icon: Scale, title: 'Compare before you buy', copy: 'Check prices across online shopping and quick-delivery apps before placing an order.' },
+  { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the delivery app you already use.' },
 ]
 
 const stockRows = [
@@ -263,7 +263,7 @@ export function LandingPage() {
           <div className="flex items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Store className="size-5" /></span>
             <div>
-              <p className="font-semibold">Own a kirana or grocery store?</p>
+              <p className="font-semibold">Own a kirana or local shop?</p>
               <p className="text-sm text-muted-foreground">Join OneCart360 and get shopping lists from families near you.</p>
             </div>
           </div>

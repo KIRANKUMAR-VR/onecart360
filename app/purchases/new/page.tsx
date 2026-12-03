@@ -21,7 +21,7 @@ interface ProductHit {
   unit: string
 }
 
-/** One thing bought. Items at home and grocery-list products keep their own unit. */
+/** One thing bought. Items at home and ready-made list products keep their own unit. */
 interface Line {
   key: string
   kind: "item" | "product" | "custom"

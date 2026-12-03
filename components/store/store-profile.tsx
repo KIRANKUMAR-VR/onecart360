@@ -170,7 +170,7 @@ export function StoreProfile({ backHref = "/" }: { backHref?: string }) {
           </Button>
           <div className="min-w-0">
             <h1 className="text-lg font-bold leading-tight">{store ? "Store details" : "Join as a store"}</h1>
-            <p className="truncate text-xs text-muted-foreground">{store ? store.name : "For kirana and grocery shops"}</p>
+            <p className="truncate text-xs text-muted-foreground">{store ? store.name : "For kirana and local shops"}</p>
           </div>
         </div>
       </header>

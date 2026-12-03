@@ -367,7 +367,7 @@ function BuyDialog({
 }
 
 
-// ── Browse and add (home items + the master grocery list) ─────────────────
+// ── Browse and add (home items + the ready-made list) ─────────────────
 interface CatalogueProduct {
   id: string
   name: string
@@ -375,7 +375,7 @@ interface CatalogueProduct {
   category: string
 }
 
-// The grocery list rarely changes: load it once per visit.
+// The ready-made list rarely changes: load it once per visit.
 let catalogueCache: Promise<CatalogueProduct[]> | null = null
 
 function loadCatalogue(): Promise<CatalogueProduct[]> {
