@@ -25,5 +25,7 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261203180000_beyond_groceries.sql` | Not only groceries: units pair, box and set; six new categories (gadgets, stationery, kitchenware, tools, clothing, toys and books) with 53 ready-made items |
 | `20261203190000_alerts_and_store_leads.sql` | Phone alerts for store orders (push subscriptions per device) and store leads (families suggest a shop, the team adds and tracks shops to bring in) |
 
+ Auth email templates (sign-up, password reset, invite, email change) are in `templates/`; see `templates/README.md`.
+
 The rules follow "OneCart360 — Product Requirements & Design (v1)".
 The live site uses the Mumbai project (`onecart360-mumbai`). The old `onecart360` project (us-east-1) is paused and due to be deleted.
