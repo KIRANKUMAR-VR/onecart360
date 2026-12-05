@@ -66,6 +66,10 @@ function describe(r: Row): { icon: typeof Plus; text: string; tone: string } {
     }
     case "order_accepted":
       return { icon: Store, text: `approved ${typeof d.store === "string" ? d.store : "a store"}'s reply · ₹${n(d.total)}`, tone: "bg-emerald-50 text-emerald-700" }
+    case "order_received":
+      return { icon: PackagePlus, text: `received the order from ${typeof d.store === "string" ? d.store : "a store"} and added it to stock`, tone: "bg-emerald-50 text-emerald-700" }
+    case "order_paid":
+      return { icon: Check, text: `paid ${typeof d.store === "string" ? d.store : "the store"} ₹${n(d.total)} by ${d.method === "upi" ? "UPI" : "cash"}`, tone: "bg-emerald-50 text-emerald-700" }
     case "member_joined":
       return { icon: UserPlus, text: `joined the home`, tone: "bg-violet-50 text-violet-700" }
     case "owner_changed":

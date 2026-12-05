@@ -7,7 +7,9 @@ import { pushConfigured, sendPush, type PushMessage } from "@/lib/web-push"
 // able to see the order (row level security on their own session), and the
 // order must be in the state the event describes, so alerts can't be faked.
 
-type Event = "order_sent" | "order_quoted" | "order_accepted" | "order_cancelled" | "order_declined"
+type Event =
+  | "order_sent" | "order_quoted" | "order_accepted" | "order_cancelled" | "order_declined"
+  | "order_out_for_delivery" | "order_delivered" | "order_received" | "order_paid"
 
 interface OrderRow {
   id: string
@@ -19,6 +21,12 @@ interface OrderRow {
   quoted_at: string | null
   accepted_at: string | null
   closed_at: string | null
+  delivery_status: string | null
+  out_for_delivery_at: string | null
+  delivered_at: string | null
+  received_at: string | null
+  paid_at: string | null
+  paid_method: string | null
   items_total: number | null
   delivery_charge: number | null
   store_order_lines: { id: string }[]
@@ -47,7 +55,7 @@ export async function POST(request: NextRequest) {
   const caller = auth.user?.id
   if (!caller) return NextResponse.json({ error: "Sign in" }, { status: 401 })
 
-  const cols = "id, batch_id, home_id, store_id, status, sent_at, quoted_at, accepted_at, closed_at, items_total, delivery_charge, store_order_lines(id)"
+  const cols = "id, batch_id, home_id, store_id, status, sent_at, quoted_at, accepted_at, closed_at, delivery_status, out_for_delivery_at, delivered_at, received_at, paid_at, paid_method, items_total, delivery_charge, store_order_lines(id)"
   const { data, error } = event === "order_sent"
     ? await supabase.from("store_orders").select(cols).eq("batch_id", id)
     : await supabase.from("store_orders").select(cols).eq("id", id)
@@ -90,6 +98,26 @@ export async function POST(request: NextRequest) {
       sends.push({
         users: [store.owner_id],
         message: { title: "Order cancelled", body: `The family cancelled request #${ref(o.id)}.`, url: `/store/orders/${o.id}`, tag: `order-${o.id}` },
+      })
+    } else if (event === "order_out_for_delivery" && o.delivery_status === "out_for_delivery" && fresh(o.out_for_delivery_at)) {
+      sends.push({
+        users: await homeMembers(o.home_id),
+        message: { title: `${store.name}: your order is on the way`, body: `${rupees(total)} · pay the store by cash or UPI when it arrives.`, url: "/orders", tag: `delivery-${o.id}` },
+      })
+    } else if (event === "order_delivered" && o.delivery_status === "delivered" && o.status === "accepted" && fresh(o.delivered_at)) {
+      sends.push({
+        users: await homeMembers(o.home_id),
+        message: { title: `${store.name} delivered your order`, body: "Tap Received to add the items to your stock.", url: "/orders", tag: `delivery-${o.id}` },
+      })
+    } else if (event === "order_received" && o.status === "completed" && fresh(o.received_at)) {
+      sends.push({
+        users: [store.owner_id],
+        message: { title: "The family received the order", body: `Request #${ref(o.id)} · ${rupees(total)}.`, url: `/store/orders/${o.id}`, tag: `order-${o.id}` },
+      })
+    } else if (event === "order_paid" && o.paid_at && fresh(o.paid_at)) {
+      sends.push({
+        users: [store.owner_id],
+        message: { title: "Payment marked as done", body: `The family says they paid ${rupees(total)} by ${o.paid_method === "upi" ? "UPI" : "cash"} for request #${ref(o.id)}. Please check and confirm.`, url: `/store/orders/${o.id}`, tag: `order-${o.id}` },
       })
     } else if (event === "order_declined" && o.status === "store_declined" && fresh(o.closed_at)) {
       sends.push({

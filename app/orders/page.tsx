@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Check, ChevronDown, Copy, Phone, Send, Store as StoreIcon } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, Send, Store as StoreIcon } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { useItems } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils"
 import { notifyOrder } from "@/lib/notify"
 import { AlertsToggle } from "@/components/alerts-toggle"
+import { OrderAfterApproval } from "@/components/order-after-approval"
 
 interface StoreInfo {
   id: string
@@ -112,9 +113,6 @@ export default function OrdersPage() {
     run(o.id, () => createClient().rpc("accept_store_reply", { p_order_id: o.id }),
       `Approved! ${stores[o.store_id]?.name ?? "The store"} now has your address and will deliver.`,
       () => notifyOrder("order_accepted", o.id))
-  const cancel = (o: StoreOrder) =>
-    run(o.id, () => createClient().rpc("cancel_store_order", { p_order_id: o.id }), "Cancelled",
-      () => notifyOrder("order_cancelled", o.id))
   const cancelBatch = (b: Batch) =>
     run(b.id, async () => {
       for (const o of b.orders.filter(isOpen)) {
@@ -124,15 +122,6 @@ export default function OrdersPage() {
       }
       return { error: null }
     }, "Request cancelled")
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setNotice("UPI ID copied")
-    } catch {
-      setNotice(text)
-    }
-  }
 
   return (
     <main className="min-h-screen bg-background pb-16">
@@ -176,10 +165,10 @@ export default function OrdersPage() {
           batches.map((b) => {
             const quoted = b.orders.filter((o) => o.status === "quoted" && isOpen(o))
             const lowest = quoted.length > 1 ? Math.min(...quoted.map(orderTotal)) : null
-            const accepted = b.orders.find((o) => o.status === "accepted")
+            const accepted = b.orders.find((o) => o.status === "accepted" || o.status === "completed")
             const anyOpen = b.orders.some(isOpen)
             const sorted = [...b.orders].sort((x, y) => {
-              const rank = (o: StoreOrder) => (o.status === "accepted" ? 0 : o.status === "quoted" && isOpen(o) ? 1 : isOpen(o) ? 2 : 3)
+              const rank = (o: StoreOrder) => (o.status === "accepted" || o.status === "completed" ? 0 : o.status === "quoted" && isOpen(o) ? 1 : isOpen(o) ? 2 : 3)
               return rank(x) - rank(y) || orderTotal(x) - orderTotal(y)
             })
             return (
@@ -206,9 +195,9 @@ export default function OrdersPage() {
                     const st = stores[o.store_id]
                     const key = statusKey(o)
                     const showLines = openId === o.id
-                    const replied = o.status === "quoted" || o.status === "accepted"
+                    const replied = o.status === "quoted" || o.status === "accepted" || o.status === "completed"
                     return (
-                      <li key={o.id} className={cn("rounded-xl border p-3", o.status === "accepted" ? "border-emerald-300 bg-emerald-50/60" : "border-border/60")}>
+                      <li key={o.id} className={cn("rounded-xl border p-3", o.status === "accepted" || o.status === "completed" ? "border-emerald-300 bg-emerald-50/60" : "border-border/60")}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate font-semibold">{st?.name ?? "Store"}</p>
@@ -285,27 +274,15 @@ export default function OrdersPage() {
                           )
                         )}
 
-                        {o.status === "accepted" && st && (
-                          <div className="mt-3 flex flex-col gap-2 rounded-lg bg-background p-2 text-sm">
-                            <p className="text-xs text-muted-foreground">Pay the store directly by cash or UPI when the items arrive.</p>
-                            <div className="flex flex-wrap gap-2">
-                              {st.phone && (
-                                <Button asChild size="sm" variant="outline" className="h-9">
-                                  <a href={`tel:${st.phone.replace(/[^\d+]/g, "")}`}><Phone className="mr-1.5 h-4 w-4" /> Call {st.phone}</a>
-                                </Button>
-                              )}
-                              {st.upi_id && (
-                                <Button size="sm" variant="outline" className="h-9" onClick={() => copy(st.upi_id!)}>
-                                  <Copy className="mr-1.5 h-4 w-4" /> UPI: {st.upi_id}
-                                </Button>
-                              )}
-                            </div>
-                            {canPlaceOrders && (
-                              <Button size="sm" variant="ghost" className="h-8 w-fit text-xs text-destructive" disabled={busy === o.id} onClick={() => cancel(o)}>
-                                Cancel this order
-                              </Button>
-                            )}
-                          </div>
+                        {(o.status === "accepted" || o.status === "completed") && st && (
+                          <OrderAfterApproval
+                            order={o}
+                            store={st}
+                            canPlaceOrders={canPlaceOrders}
+                            isOnline={isOnline}
+                            onChanged={load}
+                            onNotice={setNotice}
+                          />
                         )}
                       </li>
                     )
