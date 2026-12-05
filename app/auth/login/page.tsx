@@ -27,12 +27,14 @@ export default function Page() {
   const [confirmed, setConfirmed] = useState(false)
   const [deleted, setDeleted] = useState(false)
   const [signUpHref, setSignUpHref] = useState('/auth/sign-up')
+  const [isStore, setIsStore] = useState(false)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     setConfirmed(q.get('confirmed') === '1')
     setDeleted(q.get('deleted') === '1')
     const n = safeNextPath('')
     if (n) setSignUpHref(`/auth/sign-up?next=${encodeURIComponent(n)}`)
+    setIsStore(n === '/store' || n.startsWith('/store/') || n.startsWith('/store?'))
   }, [])
 
   const validateEmail = (value: string) =>
@@ -121,9 +123,14 @@ export default function Page() {
           {/* Card */}
           <div className="rounded-2xl border border-border bg-card shadow-sm p-6">
             <div className="mb-5">
-              <h2 className="text-xl font-bold text-foreground">Welcome Back</h2>
+              {isStore && (
+                <span className="mb-3 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                  Store account
+                </span>
+              )}
+              <h2 className="text-xl font-bold text-foreground">{isStore ? 'Store login' : 'Welcome Back'}</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                Log in to see everything at home with your family
+                {isStore ? 'Log in to your store dashboard' : 'Log in to see everything at home with your family'}
               </p>
             </div>
 
@@ -266,12 +273,12 @@ export default function Page() {
             </form>
 
             <p className="mt-5 text-center text-sm text-muted-foreground">
-              Don&apos;t have an account?{' '}
+              {isStore ? 'New store?' : <>Don&apos;t have an account?</>}{' '}
               <Link
                 href={signUpHref}
                 className="text-primary font-medium underline underline-offset-4 hover:opacity-80"
               >
-                Sign Up
+                {isStore ? 'Create a store account' : 'Sign Up'}
               </Link>
             </p>
           </div>

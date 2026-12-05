@@ -266,7 +266,7 @@ export function LandingPage() {
               <p className="text-sm text-muted-foreground">Join OneCart360 and get shopping lists from families near you.</p>
             </div>
           </div>
-          <Link href="/store"><Button variant="outline" className="font-semibold">Join as a store <ArrowRight className="ml-2 size-4" /></Button></Link>
+          <Link href="/auth/sign-up?next=%2Fstore"><Button variant="outline" className="font-semibold">Join as a store <ArrowRight className="ml-2 size-4" /></Button></Link>
         </div>
       </section>
 

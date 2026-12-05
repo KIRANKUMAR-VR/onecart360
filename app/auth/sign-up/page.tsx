@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
-import { Eye, EyeOff, CheckCircle2, XCircle, Circle } from 'lucide-react'
+import { Eye, EyeOff, CheckCircle2, XCircle, Circle, Home, Store } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { LegalModal, type LegalModalType } from '@/components/legal-modal'
 import { safeNextPath } from '@/lib/safe-next'
@@ -58,10 +58,21 @@ export default function Page() {
   const [emailSendFailure, setEmailSendFailure] = useState(false)
   // Keep ?next= (for example an invite) on the links to login.
   const [loginHref, setLoginHref] = useState('/auth/login')
+  // A sign-up that came from "Join as a store" (?next=/store…) is a store account.
+  const [isStore, setIsStore] = useState(false)
+  const router0 = useRouter()
   useEffect(() => {
     const n = safeNextPath('')
     if (n) setLoginHref(`/auth/login?next=${encodeURIComponent(n)}`)
-  }, [])
+    const store = n === '/store' || n.startsWith('/store/') || n.startsWith('/store?')
+    setIsStore(store)
+    // Already signed in? A store owner goes straight to the store page.
+    if (store) {
+      createClient().auth.getUser().then(({ data }) => {
+        if (data.user) router0.replace('/store')
+      })
+    }
+  }, [router0])
   const [createdEmail, setCreatedEmail] = useState('')
   const router = useRouter()
 
@@ -110,7 +121,8 @@ export default function Page() {
           data: {
             full_name: fullName,
             phone: phone,
-            household_name: householdName,
+            account_type: isStore ? 'store' : 'family',
+            ...(isStore ? {} : { household_name: householdName }),
           },
           emailRedirectTo: redirectTo,
         },
@@ -194,7 +206,9 @@ export default function Page() {
                   </p>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Check your email to verify your account before logging in.
+                    {isStore
+                      ? 'Check your email to verify your account, then log in to add your shop details for review.'
+                      : 'Check your email to verify your account before logging in.'}
                   </p>
                 )}
               </div>
@@ -205,9 +219,20 @@ export default function Page() {
           ) : (
             <div className="rounded-2xl border border-border bg-card shadow-sm p-6">
               <div className="mb-5">
-                <h2 className="text-xl font-bold text-foreground">Create Account</h2>
+                <span className={cn(
+                  'mb-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+                  isStore ? 'bg-amber-100 text-amber-900' : 'bg-primary/10 text-primary',
+                )}>
+                  {isStore ? <Store className="h-3.5 w-3.5" /> : <Home className="h-3.5 w-3.5" />}
+                  {isStore ? 'Store account' : 'Family account'}
+                </span>
+                <h2 className="text-xl font-bold text-foreground">
+                  {isStore ? 'Create your store account' : 'Create your family account'}
+                </h2>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Sign up to get started with OneCart360
+                  {isStore
+                    ? 'For kirana and local shop owners. Next you add your shop details, and OneCart360 reviews them before families near you can send you their lists.'
+                    : 'Keep track of everything at home with your family.'}
                 </p>
               </div>
 
@@ -216,7 +241,7 @@ export default function Page() {
 
                   {/* Full Name */}
                   <div className="grid gap-1.5">
-                    <Label htmlFor="fullName">Full Name <span className="text-destructive">*</span></Label>
+                    <Label htmlFor="fullName">{isStore ? "Owner's name" : 'Full Name'} <span className="text-destructive">*</span></Label>
                     <Input
                       id="fullName"
                       type="text"
@@ -277,8 +302,8 @@ export default function Page() {
                     />
                   </div>
 
-                  {/* Household Name (optional) */}
-                  <div className="grid gap-1.5">
+                  {/* Household Name (optional) — family accounts only */}
+                  <div className={cn('grid gap-1.5', isStore && 'hidden')}>
                     <Label htmlFor="householdName">Household Name <span className="text-muted-foreground text-xs">(optional)</span></Label>
                     <Input
                       id="householdName"
@@ -479,6 +504,15 @@ export default function Page() {
                 <Link href={loginHref} className="text-primary font-medium underline underline-offset-4 hover:opacity-80">
                   Log In
                 </Link>
+              </p>
+              <p className="mt-3 border-t border-border pt-3 text-center text-xs text-muted-foreground">
+                {isStore ? (
+                  <>Signing up to track your home?{' '}
+                    <a href="/auth/sign-up" className="font-medium text-primary underline underline-offset-4">Create a family account</a></>
+                ) : (
+                  <>Own a kirana or local shop?{' '}
+                    <a href="/auth/sign-up?next=%2Fstore" className="font-medium text-primary underline underline-offset-4">Create a store account</a></>
+                )}
               </p>
             </div>
           )}

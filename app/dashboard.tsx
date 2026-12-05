@@ -173,7 +173,16 @@ export default function Dashboard() {
   }, [userId, router])
 
   // A shop owner without a home of their own goes straight to their store.
-  const storeOnly = !homesLoading && homes.length === 0 && Boolean(myStore) && !accountDeletedAt
+  // Signed up as a store (account_type in the sign-up data) but no shop
+  // details yet: send them to the store form, not "create your home".
+  const [storeAccount, setStoreAccount] = useState(false)
+  useEffect(() => {
+    if (homesLoading || homes.length > 0 || myStore) return
+    createClient().auth.getUser().then(({ data }) => {
+      if (data.user?.user_metadata?.account_type === "store") setStoreAccount(true)
+    })
+  }, [homesLoading, homes.length, myStore])
+  const storeOnly = !homesLoading && homes.length === 0 && (Boolean(myStore) || storeAccount) && !accountDeletedAt
   useEffect(() => {
     if (storeOnly) router.replace("/store")
   }, [storeOnly, router])
