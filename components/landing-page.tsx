@@ -61,9 +61,9 @@ const features = [
     copy: 'Items close to their expiry date are flagged, timed to how long each item usually keeps.',
   },
   {
-    icon: Check,
-    title: 'Tick it off when bought',
-    copy: 'Whoever does the shopping ticks items off. Stock goes up for everyone, and anything bought only partly stays in the cart.',
+    icon: Store,
+    title: 'Order from stores near you',
+    copy: 'Send your cart to up to 3 approved kirana stores nearby. They reply with prices, you approve one, they deliver, and stock goes up when it arrives. Pay the store by cash or UPI.',
   },
   {
     icon: Search,
@@ -85,7 +85,6 @@ const steps = [
 ]
 
 const comingSoon = [
-  { icon: Store, title: 'Order from stores near you', copy: 'Send your cart to approved kirana stores nearby. They tick what they have and quote prices; you approve, they deliver.' },
   { icon: Scale, title: 'Compare before you buy', copy: 'Check prices across online shopping and quick-delivery apps before placing an order.' },
   { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the delivery app you already use.' },
 ]
@@ -246,7 +245,7 @@ export function LandingPage() {
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Coming soon to OneCart360</h2>
             <p className="mt-3 text-muted-foreground">Next up: getting what&apos;s in your cart from the shop to your door.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             {comingSoon.map(({ icon: Icon, title, copy }) => <article key={title} className="relative rounded-2xl border border-dashed border-border bg-white p-6">
               <span className="absolute right-4 top-4 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Soon</span>
               <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground/70"><Icon className="size-5" /></span>

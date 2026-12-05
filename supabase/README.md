@@ -25,6 +25,8 @@ Migrations in `migrations/` are applied in filename order and describe the whole
 | `20261203180000_beyond_groceries.sql` | Not only groceries: units pair, box and set; six new categories (gadgets, stationery, kitchenware, tools, clothing, toys and books) with 53 ready-made items |
 | `20261203190000_alerts_and_store_leads.sql` | Phone alerts for store orders (push subscriptions per device) and store leads (families suggest a shop, the team adds and tracks shops to bring in) |
 | `20261205090000_nightly_tidy_up.sql` | Nightly tidy-up at 01:45 IST: close store requests past 3 days, delete activity older than 18 months and invite links finished over 90 days ago; foreign-key indexes |
+| `20261205100000_store_order_delivery.sql` | Phase 6c: delivery steps for stores, Received adds the items to stock as a purchase from the store, mark paid (cash or UPI) and store confirms payment; cancel only before it leaves the store |
+| `20261205100100_fix_store_upi_check.sql` | Fix: the UPI ID format check could never pass, so stores could not save a UPI ID |
 
  Auth email templates (sign-up, password reset, invite, email change) are in `templates/`; see `templates/README.md`.
 

@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { formatQuantity } from "@/lib/catalogue"
 import {
-  FAMILY_STATUS, ORDER_SELECT, expiresIn, isOpen, messageOf, orderRef, orderTotal, rupees, sortLines, statusKey, timeAgo,
+  DELIVERY_STEPS, FAMILY_STATUS, ORDER_SELECT, expiresIn, isOpen, messageOf, orderRef, orderTotal, rupees, sortLines, statusKey, timeAgo,
   type OrderLine, type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
@@ -38,6 +38,7 @@ const STORE_STATUS: Record<string, string> = {
   sent: "New request",
   quoted: "Reply sent — waiting for the family",
   accepted: "Approved — please deliver",
+  completed: "Received by the family",
   store_declined: "You couldn't serve this",
   cancelled: "Cancelled by the family",
   closed: "Closed",
@@ -80,7 +81,7 @@ export default function StoreOrderPage() {
       setCharge(String(Number(o.delivery_charge ?? 0)))
       setEta(o.delivery_eta ?? "")
       setNote(o.store_note ?? "")
-      if (o.status === "accepted") {
+      if (o.status === "accepted" || o.status === "completed") {
         const { data: d } = await supabase.rpc("store_order_delivery", { p_order_id: o.id })
         setDelivery((d as Delivery | null) ?? null)
       }
@@ -142,6 +143,28 @@ export default function StoreOrderPage() {
     await load()
   }
 
+  const setDelivery_ = async (step: "preparing" | "out_for_delivery" | "delivered") => {
+    if (!order) return
+    setError(null)
+    setBusy(true)
+    const { error } = await createClient().rpc("store_set_delivery", { p_order_id: order.id, p_status: step })
+    setBusy(false)
+    if (error) return setError(messageOf(error, "Could not update. Please try again."))
+    if (step === "out_for_delivery") notifyOrder("order_out_for_delivery", order.id)
+    if (step === "delivered") notifyOrder("order_delivered", order.id)
+    await load()
+  }
+
+  const confirmPayment = async () => {
+    if (!order) return
+    setError(null)
+    setBusy(true)
+    const { error } = await createClient().rpc("store_confirm_payment", { p_order_id: order.id })
+    setBusy(false)
+    if (error) return setError(messageOf(error, "Could not update. Please try again."))
+    await load()
+  }
+
   const decline = async () => {
     if (!order) return
     setBusy(true)
@@ -183,9 +206,11 @@ export default function StoreOrderPage() {
           <p className="text-sm text-muted-foreground">This request was not found.</p>
         ) : (
           <>
-            {order.status === "accepted" && (
+            {(order.status === "accepted" || order.status === "completed") && (
               <Card className="gap-2 border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
-                <p className="font-semibold">The family approved your reply — {rupees(orderTotal(order))}</p>
+                <p className="font-semibold">
+                  {order.status === "completed" ? "The family received this order" : "The family approved your reply"} — {rupees(orderTotal(order))}
+                </p>
                 {delivery ? (
                   <>
                     <p className="text-sm"><span className="font-medium">{delivery.contact_name}</span>{phone ? ` · ${phone}` : ""}</p>
@@ -215,7 +240,59 @@ export default function StoreOrderPage() {
               </Card>
             )}
 
-            {!open && order.status !== "accepted" && (
+            {(order.status === "accepted" || order.status === "completed") && (
+              <Card className="gap-3 p-4">
+                <div>
+                  <p className="mb-2 text-sm font-semibold">Delivery</p>
+                  <ol className="flex items-center gap-1">
+                    {DELIVERY_STEPS.map((d, i) => {
+                      const reached = order.status === "completed" || DELIVERY_STEPS.findIndex((x) => x.key === order.delivery_status) >= i
+                      return (
+                        <li key={d.key} className="flex flex-1 items-center gap-1">
+                          <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", reached ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                            {reached ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                          </span>
+                          <span className={cn("text-xs", reached ? "font-semibold" : "text-muted-foreground")}>{d.label}</span>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                  {order.status === "accepted" && order.delivery_status !== "delivered" && (
+                    <Button
+                      className="mt-3 w-full"
+                      disabled={busy}
+                      onClick={() => setDelivery_(order.delivery_status === "out_for_delivery" ? "delivered" : order.delivery_status === "preparing" ? "out_for_delivery" : "preparing")}
+                    >
+                      {order.delivery_status === "out_for_delivery" ? "Mark as delivered" : order.delivery_status === "preparing" ? "Out for delivery" : "Start preparing"}
+                    </Button>
+                  )}
+                  {order.status === "accepted" && order.delivery_status === "delivered" && (
+                    <p className="mt-2 text-xs text-muted-foreground">Delivered. Waiting for the family to tap Received.</p>
+                  )}
+                  {order.status === "accepted" && !order.delivery_status && (
+                    <button className="mt-2 text-xs font-medium text-primary" disabled={busy} onClick={() => setDelivery_("out_for_delivery")}>
+                      Already on the way? Mark out for delivery
+                    </button>
+                  )}
+                </div>
+                <div className="border-t border-border/60 pt-3">
+                  <p className="text-sm font-semibold">Payment</p>
+                  <p className="text-xs text-muted-foreground">
+                    {order.paid_at
+                      ? `The family says they paid by ${order.paid_method === "upi" ? "UPI" : "cash"} ${timeAgo(order.paid_at)}.`
+                      : "The family hasn't marked it paid yet."}
+                    {order.payment_confirmed_at ? " You confirmed the payment." : ""}
+                  </p>
+                  {!order.payment_confirmed_at && (
+                    <Button variant="outline" className="mt-2 w-full" disabled={busy} onClick={confirmPayment}>
+                      Payment received — {rupees(orderTotal(order))}
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            )}
+
+            {!open && order.status !== "accepted" && order.status !== "completed" && (
               <p className={cn("rounded-xl px-3 py-2 text-sm", FAMILY_STATUS[key].tone)}>
                 {key === "expired" ? "This request expired — the family didn't decide within 3 days." : order.close_reason ?? STORE_STATUS[key]}
               </p>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ChevronRight, Clock, Inbox, PackageCheck, Settings, Truck, User } from "lucide-react"
+import { ChevronRight, Clock, Inbox, PackageCheck, Settings, Truck, User, Wallet } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ import { ModeSwitch } from "@/components/mode-switch"
 import { DashboardMenu } from "@/components/dashboard-menu"
 import { AlertsToggle } from "@/components/alerts-toggle"
 import {
-  ORDER_SELECT, availableCount, expiresIn, isExpired, isOpen, messageOf, orderRef, orderTotal, rupees, timeAgo,
+  ORDER_SELECT, availableCount, deliveryLabel, expiresIn, isExpired, isOpen, messageOf, orderRef, orderTotal, rupees, timeAgo,
   type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
@@ -90,11 +90,16 @@ export function StoreDashboard() {
   const groups = useMemo(() => {
     const fresh = orders.filter((o) => o.status === "sent" && !isExpired(o))
     const waiting = orders.filter((o) => o.status === "quoted" && !isExpired(o))
-    const deliver = orders.filter((o) => o.status === "accepted")
-    const done = orders.filter((o) => !isOpen(o) && o.status !== "accepted").slice(0, 15)
-    const acceptedToday = orders.filter((o) => o.status === "accepted" && isToday(o.accepted_at))
+    const deliver = orders.filter((o) => o.status === "accepted" && o.delivery_status !== "delivered")
+    const payment = orders.filter(
+      (o) => !o.payment_confirmed_at && ((o.status === "accepted" && o.delivery_status === "delivered") || o.status === "completed"),
+    )
+    const done = orders
+      .filter((o) => !isOpen(o) && !deliver.includes(o) && !payment.includes(o))
+      .slice(0, 15)
+    const acceptedToday = orders.filter((o) => (o.status === "accepted" || o.status === "completed") && isToday(o.accepted_at))
     return {
-      fresh, waiting, deliver, done,
+      fresh, waiting, deliver, payment, done,
       todayCount: acceptedToday.length,
       todayValue: acceptedToday.reduce((sum, o) => sum + orderTotal(o), 0),
     }
@@ -105,7 +110,8 @@ export function StoreDashboard() {
     const sub =
       o.status === "sent" ? `${lines} item${lines === 1 ? "" : "s"} · ${expiresIn(o.expires_at)}`
       : o.status === "quoted" ? `${availableCount(o)} of ${lines} items · ${rupees(orderTotal(o))} · ${expiresIn(o.expires_at)}`
-      : o.status === "accepted" ? `${rupees(orderTotal(o))}${o.delivery_eta ? ` · ${o.delivery_eta}` : ""}`
+      : o.status === "accepted" || o.status === "completed"
+        ? `${rupees(orderTotal(o))} · ${deliveryLabel(o)}${o.paid_at ? ` · paid by ${o.paid_method === "upi" ? "UPI" : "cash"}` : ""}${o.payment_confirmed_at ? " ✓" : ""}${o.status === "accepted" && !o.delivery_status && o.delivery_eta ? ` · ${o.delivery_eta}` : ""}`
       : isExpired(o) ? "Expired — no decision in 3 days"
       : o.close_reason ?? o.status
     return (
@@ -205,6 +211,7 @@ export function StoreDashboard() {
             <Section title="New requests" icon={Inbox} list={groups.fresh} empty="No new requests. They appear here as soon as a family sends their list." />
             <Section title="Waiting for the family" icon={Clock} list={groups.waiting} />
             <Section title="Approved — to deliver" icon={Truck} list={groups.deliver} />
+            <Section title="Delivered — confirm payment" icon={Wallet} list={groups.payment} />
             <Section title="Closed" icon={PackageCheck} list={groups.done} />
 
             <p className="text-center text-xs text-muted-foreground">

@@ -12,18 +12,24 @@ export function OrderRepliesBanner() {
   const homeId = currentHome?.id ?? null
   const [replies, setReplies] = useState(0)
   const [waiting, setWaiting] = useState(0)
+  const [coming, setComing] = useState(0)
 
   const load = useCallback(async () => {
     if (!homeId) return
-    const { data } = await createClient()
-      .from("store_orders")
-      .select("status")
-      .eq("home_id", homeId)
-      .in("status", ["sent", "quoted"])
-      .gt("expires_at", new Date().toISOString())
+    const supabase = createClient()
+    const [{ data }, { data: approved }] = await Promise.all([
+      supabase
+        .from("store_orders")
+        .select("status")
+        .eq("home_id", homeId)
+        .in("status", ["sent", "quoted"])
+        .gt("expires_at", new Date().toISOString()),
+      supabase.from("store_orders").select("delivery_status").eq("home_id", homeId).eq("status", "accepted"),
+    ])
     const rows = (data ?? []) as { status: string }[]
     setReplies(rows.filter((r) => r.status === "quoted").length)
     setWaiting(rows.filter((r) => r.status === "sent").length)
+    setComing(((approved ?? []) as { delivery_status: string | null }[]).filter((r) => r.delivery_status === "out_for_delivery" || r.delivery_status === "delivered").length)
   }, [homeId])
 
   useEffect(() => {
@@ -37,7 +43,7 @@ export function OrderRepliesBanner() {
     return () => void supabase.removeChannel(channel)
   }, [homeId, load])
 
-  if (replies === 0 && waiting === 0) return null
+  if (replies === 0 && waiting === 0 && coming === 0) return null
   return (
     <Link
       href="/orders"
@@ -48,10 +54,14 @@ export function OrderRepliesBanner() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">
-          {replies > 0 ? `${replies} store${replies === 1 ? "" : "s"} replied to your cart` : "Waiting for stores to reply"}
+          {coming > 0
+            ? `${coming} store order${coming === 1 ? " is" : "s are"} on the way`
+            : replies > 0 ? `${replies} store${replies === 1 ? "" : "s"} replied to your cart` : "Waiting for stores to reply"}
         </span>
         <span className="block text-xs text-muted-foreground">
-          {replies > 0 ? "Compare prices and approve one" : `${waiting} request${waiting === 1 ? "" : "s"} sent`}
+          {coming > 0
+            ? "Tap Received when it arrives to add it to stock"
+            : replies > 0 ? "Compare prices and approve one" : `${waiting} request${waiting === 1 ? "" : "s"} sent`}
         </span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
