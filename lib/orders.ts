@@ -108,7 +108,17 @@ export function statusKey(o: Pick<StoreOrder, "status" | "expires_at">): OrderSt
   return isExpired(o) ? "expired" : o.status
 }
 
+// A dropped or weak connection shows up as a raw browser error
+// ("TypeError: Load failed" on iPhone, "Failed to fetch" on Chrome).
+export function isNetworkError(err: unknown): boolean {
+  const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : ""
+  return /load failed|failed to fetch|networkerror|network request failed|network connection was lost/i.test(msg)
+}
+
+export const NETWORK_MESSAGE = "Your internet connection dropped. Check your signal and try again."
+
 export function messageOf(err: unknown, fallback: string): string {
+  if (isNetworkError(err)) return NETWORK_MESSAGE
   return err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) || fallback : fallback
 }
 
