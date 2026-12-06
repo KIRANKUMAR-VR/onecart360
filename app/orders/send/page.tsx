@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatQuantity } from "@/lib/catalogue"
-import { messageOf } from "@/lib/orders"
+import { isNetworkError, messageOf } from "@/lib/orders"
 import { notifyOrder } from "@/lib/notify"
 import { cn } from "@/lib/utils"
 
@@ -88,6 +88,18 @@ export default function SendToStoresPage() {
       p_store_ids: [...chosen],
       p_cart_item_ids: only ? lines.map((l) => l.id) : null,
     })
+    if (error && isNetworkError(error)) {
+      // The connection can drop after the server has already saved the
+      // request. Check before telling the person it failed, so they don't
+      // send the same list twice.
+      const savedBatch = await findJustSent(homeId, [...chosen])
+      setSending(false)
+      if (savedBatch) {
+        notifyOrder("order_sent", savedBatch)
+        return router.push("/orders?sent=1")
+      }
+      return setError(messageOf(error, "Could not send. Please try again."))
+    }
     setSending(false)
     if (error) return setError(messageOf(error, "Could not send. Please try again."))
     if (typeof batchId === "string") notifyOrder("order_sent", batchId)
@@ -203,4 +215,22 @@ export default function SendToStoresPage() {
       )}
     </main>
   )
+}
+
+// After a dropped connection, look for a request this home sent to these
+// stores in the last two minutes. Tries twice, as the signal may still be weak.
+async function findJustSent(homeId: string, storeIds: string[]): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 2000))
+    const { data, error } = await createClient()
+      .from("store_orders")
+      .select("batch_id")
+      .eq("home_id", homeId)
+      .in("store_id", storeIds)
+      .gte("sent_at", new Date(Date.now() - 2 * 60 * 1000).toISOString())
+      .order("sent_at", { ascending: false })
+      .limit(1)
+    if (!error) return data?.[0]?.batch_id ?? null
+  }
+  return null
 }
