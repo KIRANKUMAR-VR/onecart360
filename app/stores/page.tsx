@@ -25,7 +25,7 @@ interface NearStore {
 }
 
 const INVITE_TEXT =
-  "Hi! Our family uses OneCart360 for our shopping list. Join as a store and get orders from homes near you: https://www.onecart360.com/store"
+  "Hi! Our family uses OneCart360 for our shopping list. Join as a store and get orders from homes near you: https://www.onecart360.com/auth/sign-up?next=%2Fstore"
 
 export default function StoresNearPage() {
   const { currentHome, canPlaceOrders, userId } = useHome()
