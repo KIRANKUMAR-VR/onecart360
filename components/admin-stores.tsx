@@ -112,7 +112,11 @@ export function AdminStores() {
       {loading ? (
         <div className="h-32 animate-pulse rounded-xl bg-muted" />
       ) : stores.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">No stores here.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          {tab === "pending"
+            ? "No shop is waiting for approval. A shop appears here after its owner signs up with a store account and saves the shop details. Shops in \u201cShops to bring in\u201d below are only contacts: send them the join link first."
+            : "No stores here."}
+        </p>
       ) : (
         stores.map((s) => (
           <Card key={s.id}>

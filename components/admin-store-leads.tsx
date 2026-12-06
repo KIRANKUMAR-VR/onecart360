@@ -30,7 +30,7 @@ const STATUS: { value: LeadStatus; label: string }[] = [
 ]
 
 const JOIN_TEXT =
-  "Namaste! Families near you use OneCart360 for their shopping list. Join as a store to get their lists and reply with prices: https://www.onecart360.com/store"
+  "Namaste! Families near you use OneCart360 for their shopping list. Join as a store to get their lists and reply with prices: https://www.onecart360.com/auth/sign-up?next=%2Fstore"
 
 /** Admin › Stores › Shops to bring in: suggestions from families + shops the team adds. */
 export function AdminStoreLeads() {
@@ -95,7 +95,9 @@ export function AdminStoreLeads() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold">Shops to bring in</h2>
-          <p className="text-xs text-muted-foreground">Suggested by families, or added by the team. Call them and send the join link.</p>
+          <p className="text-xs text-muted-foreground">
+            Contacts only: these shops have no account yet, so they can&apos;t be approved here. Send them the join link; once they sign up and add their shop, they appear under Pending above for you to approve.
+          </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setAdding((v) => !v)}><Plus className="mr-1 h-4 w-4" /> Add shop</Button>
       </div>
