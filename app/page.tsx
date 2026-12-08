@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { LandingPage } from '@/components/landing-page'
 import Dashboard from './dashboard'
@@ -5,6 +6,11 @@ import { AuthListener } from './auth-listener'
 
 // Auth depends on request cookies, so this page is rendered per request.
 export const dynamic = 'force-dynamic'
+
+// onecart360.in serves the same site; point search engines at the .com page.
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+}
 
 /**
  * Home page — rendered on the server so crawlers and no-JS visitors get the
