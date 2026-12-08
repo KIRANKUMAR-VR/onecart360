@@ -21,7 +21,9 @@ export default async function OpenGraphImage() {
           display: 'flex',
           alignItems: 'center',
           padding: '0 80px',
-          background: 'linear-gradient(120deg, #fbfdf9 0%, #ffffff 55%, #ecf8ef 100%)',
+          // Plain white so the logo (white background) blends in; green band at the bottom.
+          background: '#ffffff',
+          borderBottom: '18px solid #16a34a',
           fontFamily: 'sans-serif',
         }}
       >
@@ -32,7 +34,7 @@ export default async function OpenGraphImage() {
           <div
             style={{
               display: 'flex',
-              flexWrap: 'wrap',
+              flexDirection: 'column',
               marginTop: 28,
               fontSize: 68,
               fontWeight: 700,
@@ -41,7 +43,9 @@ export default async function OpenGraphImage() {
               color: '#111827',
             }}
           >
-            Never run out of&nbsp;<span style={{ color: '#16a34a' }}>home essentials</span>&nbsp;again.
+            <span>Never run out of</span>
+            <span style={{ color: '#16a34a' }}>home essentials</span>
+            <span>again.</span>
           </div>
           <div style={{ display: 'flex', marginTop: 28, fontSize: 30, lineHeight: 1.35, color: '#4b5563' }}>
             A shared list of everything at home for your whole family.
