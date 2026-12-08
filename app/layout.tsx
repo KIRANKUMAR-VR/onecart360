@@ -14,9 +14,30 @@ import './globals.css'
 const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
+const siteTitle = 'OneCart360 - Shared list of everything at home for your family'
+const siteDescription = 'Track groceries, household items, gadgets and anything at home together with your family. See what is running low and never run out of essentials again.'
+
 export const metadata: Metadata = {
-  title: 'OneCart360 - Shared list of everything at home for your family',
-  description: 'Track groceries, household items, gadgets and anything at home together with your family. See what is running low and never run out of essentials again.',
+  // Absolute URLs for link previews (the share image) resolve against this.
+  metadataBase: new URL('https://www.onecart360.com'),
+  title: siteTitle,
+  description: siteDescription,
+  applicationName: 'OneCart360',
+  // Link previews on WhatsApp, Instagram, LinkedIn, Facebook and X.
+  // The image comes from app/opengraph-image.tsx.
+  openGraph: {
+    type: 'website',
+    siteName: 'OneCart360',
+    title: siteTitle,
+    description: siteDescription,
+    url: '/',
+    locale: 'en_IN',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: siteTitle,
+    description: siteDescription,
+  },
   icons: {
     icon: [
       { url: '/icon-32.png', sizes: '32x32', type: 'image/png' },
