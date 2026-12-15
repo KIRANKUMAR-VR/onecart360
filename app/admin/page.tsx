@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AdminStores } from "@/components/admin-stores"
 import { AdminSwitches } from "@/components/admin-switches"
 import { AdminStoreLeads } from "@/components/admin-store-leads"
+import { friendlyError } from "@/lib/offline"
 
 const FREQUENCIES = [
   { value: "none", label: "Not recurring" },
@@ -92,7 +93,7 @@ export default function AdminPage() {
       .order("sort_order")
       .then(({ data }) => setCategories((data ?? []) as Category[]))
     supabase.rpc("admin_free_text_report", { p_limit: 50 }).then(({ data, error }) => {
-      if (error) setError(error.message)
+      if (error) setError(friendlyError(error, error.message))
       else setReport((data ?? []) as { item_name: string; homes: number }[])
     })
   }, [isAdmin])
@@ -107,7 +108,7 @@ export default function AdminPage() {
     }
     const { data, error } = await req
     if (error) {
-      setError(error.message)
+      setError(friendlyError(error, error.message))
       return
     }
     const list = (data ?? []) as Product[]
@@ -147,7 +148,7 @@ export default function AdminPage() {
         is_active: d.is_active,
       })
       .eq("id", p.id)
-    if (error) setError(error.message)
+    if (error) setError(friendlyError(error, error.message))
     else setMessage(`Saved ${displayName(p.name, p.variant)}.`)
   }
 

@@ -9,6 +9,7 @@ import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import { ArrowLeft, XCircle, CheckCircle, Mail } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { friendlyError } from "@/lib/offline"
 
 
 export default function ForgotPasswordPage() {
@@ -69,7 +70,7 @@ export default function ForgotPasswordPage() {
       if (error) throw error
       setIsSent(true)
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
+      const message = friendlyError(err, 'Something went wrong. Please try again.')
       setError(message)
     } finally {
       setIsLoading(false)

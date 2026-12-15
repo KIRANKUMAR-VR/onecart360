@@ -14,6 +14,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
 
 interface DeletedHome {
   id: string
@@ -22,6 +23,7 @@ interface DeletedHome {
 }
 
 function messageOf(err: unknown, fallback: string) {
+  if (isNetworkError(err)) return OFFLINE_MESSAGE
   return err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) || fallback : fallback
 }
 

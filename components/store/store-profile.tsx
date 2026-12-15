@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { friendlyError, isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
 
 interface StoreRow {
   id: string
@@ -45,7 +46,8 @@ const EMPTY: Form = {
 }
 
 function messageOf(err: unknown, fallback: string) {
-  const m = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : ""
+  if (isNetworkError(err)) return OFFLINE_MESSAGE
+  const m = friendlyError(err, "")
   if (m.includes("stores_upi_fmt")) return "The UPI ID doesn't look right. It should look like shopname@okaxis."
   if (m.includes("stores_pincode_fmt")) return "Pincode should be 6 digits."
   if (m.includes("stores_owner_id_key")) return "This account already has a store."

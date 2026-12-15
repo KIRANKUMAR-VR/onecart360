@@ -12,6 +12,7 @@ import { Eye, EyeOff, CheckCircle2, XCircle, Circle, Home, Store } from 'lucide-
 import { cn } from '@/lib/utils'
 import { LegalModal, type LegalModalType } from '@/components/legal-modal'
 import { safeNextPath } from '@/lib/safe-next'
+import { friendlyError } from "@/lib/offline"
 
 function getPasswordStrength(password: string): {
   score: number
@@ -154,7 +155,7 @@ export default function Page() {
           setSuccess(true)
           return
         } else {
-          setError(`Sign-up failed: ${error.message}`)
+          setError(friendlyError(error, "") === error.message ? `Sign-up failed: ${error.message}` : friendlyError(error, ""))
           return
         }
         return
@@ -171,7 +172,7 @@ export default function Page() {
       setTimeout(() => router.push(nextPath ? `/auth/sign-up-success?next=${encodeURIComponent(nextPath)}` : '/auth/sign-up-success'), 1500)
     } catch (error: unknown) {
       const errorMessage =
-        error instanceof Error ? error.message : 'An unexpected error occurred. Please try again.'
+        friendlyError(error, 'An unexpected error occurred. Please try again.')
       setError(errorMessage)
     } finally {
       setIsLoading(false)

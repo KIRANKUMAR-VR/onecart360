@@ -9,6 +9,7 @@ import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { formatQuantity } from "@/lib/catalogue"
+import { friendlyError } from "@/lib/offline"
 
 interface Row {
   id: number
@@ -178,7 +179,7 @@ export default function ActivityPage() {
           .flatMap((m) => (m.user_id ? [[m.user_id, m.name] as const] : []))))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load activity")
+      setError(friendlyError(err, "Could not load activity"))
     } finally {
       setLoading(false)
     }

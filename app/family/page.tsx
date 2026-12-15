@@ -22,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { friendlyError, isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
 
 type Status = "invited" | "active" | "no_app" | "removed"
 
@@ -49,6 +50,7 @@ type Confirm =
   | null
 
 function errorText(err: unknown, fallback: string) {
+  if (isNetworkError(err)) return OFFLINE_MESSAGE
   if (err && typeof err === "object" && "message" in err) {
     const m = String((err as { message: unknown }).message)
     if (m.includes("home_members_mobile_uq")) return "That mobile number is already registered in this home."
@@ -89,7 +91,7 @@ export default function FamilyPage() {
       .eq("home_id", homeId)
       .neq("status", "removed")
       .order("created_at")
-    if (error) setError(error.message)
+    if (error) setError(friendlyError(error, error.message))
     else setMembers((data ?? []) as Member[])
   }, [homeId])
 

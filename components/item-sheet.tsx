@@ -13,6 +13,7 @@ import { useItems, type RecurringInput } from "@/contexts/items-context"
 import { FREQUENCIES, UNITS, expiryLabel, expiryState, formatQuantity, normaliseUnit, stepFor, todayIST } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
 import { cn } from "@/lib/utils"
+import { friendlyError } from "@/lib/offline"
 
 function parseNum(v: string): number | null {
   if (v.trim() === "") return null
@@ -132,7 +133,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       if (ruleChanged) await saveRecurring(item.id, recurring)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save. Please try again.")
+      setError(friendlyError(err, "Could not save. Please try again."))
     } finally {
       setSaving(false)
     }
@@ -146,7 +147,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       setBusy(true)
       await addToCart({ itemId: item.id, quantity: need })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add to cart.")
+      setError(friendlyError(err, "Could not add to cart."))
     } finally {
       setBusy(false)
     }
@@ -158,7 +159,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       await deleteItem(item.id)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete the item.")
+      setError(friendlyError(err, "Could not delete the item."))
     } finally {
       setBusy(false)
     }

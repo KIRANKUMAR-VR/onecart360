@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog"
 import { UNITS, displayName, formatQuantity, stepFor } from "@/lib/catalogue"
 import { cn } from "@/lib/utils"
+import { friendlyError } from "@/lib/offline"
 
 const SOURCE: Record<CartLine["source"], { label: string; className: string; icon: typeof Repeat }> = {
   low_stock: { label: "Running low", className: "bg-yellow-50 text-yellow-800 border-yellow-200", icon: TriangleAlert },
@@ -110,7 +111,7 @@ function AddToCart() {
       else await addToCart({ name: chosen.name, unit, quantity: n })
       reset()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add to cart.")
+      setError(friendlyError(err, "Could not add to cart."))
     } finally {
       setBusy(false)
     }
@@ -231,7 +232,7 @@ function CartRow({
       setBusy(true)
       await fn()
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Something went wrong")
+      alert(friendlyError(err, "Something went wrong"))
     } finally {
       setBusy(false)
     }
@@ -317,7 +318,7 @@ function BuyDialog({
       await buyCartItems(payload, t)
       onDone(payload.length)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save. Please try again.")
+      setError(friendlyError(err, "Could not save. Please try again."))
     } finally {
       setBusy(false)
     }
@@ -461,7 +462,7 @@ function QuickAdd() {
       setBusyId(key)
       await fn()
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not add to cart")
+      alert(friendlyError(err, "Could not add to cart"))
     } finally {
       setBusyId(null)
     }

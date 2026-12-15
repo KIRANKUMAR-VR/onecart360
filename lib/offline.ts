@@ -12,6 +12,16 @@ export function isNetworkError(err: unknown): boolean {
   return /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet_disconnected|timed? ?out/i.test(msg)
 }
 
+export const OFFLINE_MESSAGE = "You're offline. Connect to the internet and try again."
+
+/** Text to show for an error: a plain offline message instead of the browser's
+ * raw "TypeError: Load failed" / "Failed to fetch". */
+export function friendlyError(err: unknown, fallback: string): string {
+  if (isNetworkError(err)) return OFFLINE_MESSAGE
+  const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : ""
+  return msg || fallback
+}
+
 export function isOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false
 }

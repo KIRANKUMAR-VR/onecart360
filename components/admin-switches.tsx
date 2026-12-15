@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { resetFeatures } from "@/lib/features"
-import { writeCache } from "@/lib/offline"
+import { writeCache, friendlyError } from "@/lib/offline"
 import { Switch } from "@/components/ui/switch"
 
 interface Feature {
@@ -24,7 +24,7 @@ export function AdminSwitches() {
   const load = useCallback(async () => {
     const { data, error } = await createClient()
       .from("app_features").select("key, label, description, enabled, updated_at").order("key")
-    if (error) setError(error.message)
+    if (error) setError(friendlyError(error, error.message))
     const list = (data ?? []) as Feature[]
     setFeatures(list)
     writeCache("features", Object.fromEntries(list.map((f) => [f.key, f.enabled])))
@@ -44,7 +44,7 @@ export function AdminSwitches() {
     const { error } = await supabase
       .from("app_features").update({ enabled, updated_by: auth.user?.id ?? null }).eq("key", f.key)
     setBusy(null)
-    if (error) setError(error.message)
+    if (error) setError(friendlyError(error, error.message))
     resetFeatures()
     await load()
   }

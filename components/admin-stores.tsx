@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { friendlyError } from "@/lib/offline"
 
 type Status = "pending" | "approved" | "rejected" | "suspended"
 
@@ -57,7 +58,7 @@ export function AdminStores() {
         .limit(100),
       supabase.from("stores").select("status"),
     ])
-    if (list.error) setError(list.error.message)
+    if (list.error) setError(friendlyError(list.error, list.error.message))
     setStores((list.data ?? []) as AdminStore[])
     const c: Record<Status, number> = { pending: 0, approved: 0, rejected: 0, suspended: 0 }
     for (const r of (all.data ?? []) as { status: Status }[]) c[r.status] += 1
@@ -82,7 +83,7 @@ export function AdminStores() {
       if (error) throw error
       await load()
     } catch (err) {
-      setError(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Could not update the store")
+      setError(friendlyError(err, "Could not update the store"))
     } finally {
       setBusy(null)
     }
