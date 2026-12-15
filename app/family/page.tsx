@@ -119,7 +119,7 @@ export default function FamilyPage() {
     }
     void run(async () => {
       const supabase = createClient()
-      const { error } = await supabase.from("home_members").insert({
+      const { data: added, error } = await supabase.from("home_members").insert({
         home_id: homeId,
         name: name.trim(),
         // Members without the app are stored by name only until invited.
@@ -127,24 +127,40 @@ export default function FamilyPage() {
         email: usesApp ? email.trim().toLowerCase() || null : null,
         status: usesApp ? "invited" : "no_app",
         can_place_orders: canOrder,
-      })
+      }).select("id, name").single()
       if (error) throw error
       setName("")
       setMobile("")
       setEmail("")
       setCanOrder(false)
-      setNotice(usesApp ? "Member added. Share their invite link next." : "Member added.")
+      if (usesApp && added) {
+        const sent = await sendInvite(added.id, added.name)
+        setNotice(sent.emailed ? "Member added. Invite sent by email. You can also share the link below." : "Member added. Share their invite link below.")
+      } else {
+        setNotice("Member added.")
+      }
       await load()
     })
   }
 
+  // Creates a fresh invite link and emails it when the member has an email.
+  const sendInvite = async (memberId: string, memberName: string) => {
+    const res = await fetch("/api/invite-member", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId }),
+    })
+    const body = (await res.json().catch(() => ({}))) as { url?: string; emailed?: boolean; emailError?: string | null; error?: string }
+    if (!res.ok || !body.url) throw new Error(body.error ?? "Could not create the invite")
+    setInviteLink({ memberName, url: body.url })
+    if (body.emailError) setError(body.emailError)
+    return { emailed: Boolean(body.emailed) }
+  }
+
   const shareInvite = (m: Member) =>
     run(async () => {
-      const supabase = createClient()
-      const { data, error } = await supabase.rpc("create_invite", { p_member_id: m.id })
-      if (error) throw error
-      const url = `${window.location.origin}/invite/${data as string}`
-      setInviteLink({ memberName: m.name, url })
+      const sent = await sendInvite(m.id, m.name)
+      if (sent.emailed) setNotice(`Invite emailed to ${m.email}.`)
     })
 
   const saveEdit = (m: Member) => {
@@ -339,7 +355,7 @@ export default function FamilyPage() {
                       </label>
                       {m.status !== "active" && (
                         <Button size="sm" variant="outline" onClick={() => shareInvite(m)} disabled={busy || (!m.mobile && !m.email)}>
-                          <UserPlus className="h-3.5 w-3.5 mr-1" /> {m.status === "invited" ? "Share invite" : "Invite to the app"}
+                          <UserPlus className="h-3.5 w-3.5 mr-1" /> {m.status === "invited" ? "Send invite again" : "Invite to the app"}
                         </Button>
                       )}
                       {m.status === "active" && (

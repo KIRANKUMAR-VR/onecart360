@@ -51,7 +51,7 @@ const sections = [
           <li>Provide and continuously improve our services</li>
           <li>Manage your account and authenticate your identity</li>
           <li>Share your home&apos;s stock list and shopping cart with the family members you invite</li>
-          <li>Send account emails, such as sign-up confirmation and password reset</li>
+          <li>Send account emails, such as sign-up confirmation and password reset, and the invite email when a family member adds you to their home</li>
           <li>Send phone alerts about store orders, only if you turn them on (no marketing messages)</li>
           <li>Show approved stores near your home, using your home&apos;s map location or pincode</li>
           <li>Enhance and personalise your user experience</li>
