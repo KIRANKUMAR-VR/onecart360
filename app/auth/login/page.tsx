@@ -9,9 +9,11 @@ import { useRouter } from 'next/navigation'
 import { safeNextPath } from '@/lib/safe-next'
 import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
-import { Eye, EyeOff, XCircle } from 'lucide-react'
+import { Eye, EyeOff, Mail, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { friendlyError } from "@/lib/offline"
+
+const CONFIRM_EMAIL_MESSAGE = 'Almost there! Please confirm your email first. Tap the link we sent to your inbox (check spam too), then log in.'
 
 export default function Page() {
   const [email, setEmail] = useState('')
@@ -91,7 +93,7 @@ export default function Page() {
         ) {
           setError('Invalid email or password. Please try again.')
         } else if (error.message.toLowerCase().includes('not confirmed')) {
-          setError('Please confirm your email first — check your inbox for the confirmation link.')
+          setError(CONFIRM_EMAIL_MESSAGE)
         } else {
           throw error
         }
@@ -232,7 +234,15 @@ export default function Page() {
                 )}
 
                 {/* Global error */}
-                {error && (
+                {error && error === CONFIRM_EMAIL_MESSAGE && (
+                  // Not a mistake by the person, just a step left: a calm reminder, not an error.
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 dark:bg-amber-950/30 dark:border-amber-900">
+                    <p className="text-sm text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                      <Mail className="h-4 w-4 shrink-0 mt-0.5" /> {error}
+                    </p>
+                  </div>
+                )}
+                {error && error !== CONFIRM_EMAIL_MESSAGE && (
                   <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2">
                     <p className="text-sm text-destructive flex items-center gap-2">
                       <XCircle className="h-4 w-4 shrink-0" /> {error}
