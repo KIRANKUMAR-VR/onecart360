@@ -7,6 +7,7 @@ import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { formatQuantity } from "@/lib/catalogue"
+import { friendlyError } from "@/lib/offline"
 
 interface Line {
   name: string
@@ -93,7 +94,7 @@ export default function PurchasesPage() {
           .flatMap((m) => (m.user_id ? [[m.user_id, m.name] as const] : []))))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load purchases")
+      setError(friendlyError(err, "Could not load purchases"))
     } finally {
       setLoading(false)
     }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { friendlyError } from "@/lib/offline"
 
 type LeadStatus = "new" | "contacted" | "joined" | "not_interested"
 
@@ -63,7 +64,7 @@ export function AdminStoreLeads() {
   const setStatus = async (lead: Lead, status: LeadStatus) => {
     setError(null)
     const { error } = await createClient().from("store_leads").update({ status }).eq("id", lead.id)
-    if (error) setError(error.message)
+    if (error) setError(friendlyError(error, error.message))
     await load()
   }
 
@@ -83,7 +84,7 @@ export function AdminStoreLeads() {
       source: "team",
       suggested_by: auth.user?.id ?? null,
     })
-    if (error) return setError(error.message)
+    if (error) return setError(friendlyError(error, error.message))
     setForm({ name: "", phone: "", area: "", pincode: "", note: "" })
     setAdding(false)
     setFilter("new")

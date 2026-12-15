@@ -13,8 +13,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
 
 function messageOf(err: unknown, fallback: string): string {
+  if (isNetworkError(err)) return OFFLINE_MESSAGE
   if (err && typeof err === 'object' && 'message' in err) {
     const m = String((err as { message: unknown }).message)
     if (m.includes('profiles_mobile_uq')) return 'This mobile number is already used by another account.'

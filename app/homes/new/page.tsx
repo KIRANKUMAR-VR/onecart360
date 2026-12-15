@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { friendlyError } from "@/lib/offline"
 
 interface StarterProduct {
   id: string
@@ -88,7 +89,7 @@ export default function NewHomePage() {
       await createHome({ name, address, pincode })
       setStep("items")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the home")
+      setError(friendlyError(err, "Could not create the home"))
     } finally {
       setSaving(false)
     }
@@ -118,7 +119,7 @@ export default function NewHomePage() {
       await addItems(list)
       router.push("/")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the items")
+      setError(friendlyError(err, "Could not add the items"))
     } finally {
       setSaving(false)
     }

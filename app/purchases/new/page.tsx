@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
+import { isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
 
 interface ProductHit {
   id: string
@@ -36,6 +37,7 @@ interface Line {
 const newKey = () => Math.random().toString(36).slice(2)
 
 function messageOf(err: unknown, fallback: string) {
+  if (isNetworkError(err)) return OFFLINE_MESSAGE
   return err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) || fallback : fallback
 }
 

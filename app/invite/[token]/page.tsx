@@ -8,6 +8,7 @@ import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { clearPendingInvite, savePendingInvite } from "@/lib/pending-invite"
+import { friendlyError } from "@/lib/offline"
 
 interface InviteInfo {
   home_name: string
@@ -35,7 +36,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     if (!userId) return
     const supabase = createClient()
     supabase.rpc("get_invite", { p_token: token }).then(({ data, error }) => {
-      if (error) setError(error.message)
+      if (error) setError(friendlyError(error, error.message))
       else if (!data) setError("This invite link is not valid.")
       else setInfo(data as InviteInfo)
     })
@@ -52,7 +53,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       selectHome(data as string)
       router.push("/")
     } catch (err) {
-      const m = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : ""
+      const m = friendlyError(err, "")
       setError(m || "Could not join this home")
     } finally {
       setJoining(false)

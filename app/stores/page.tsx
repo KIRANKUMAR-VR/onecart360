@@ -10,6 +10,7 @@ import { useItems } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { friendlyError } from "@/lib/offline"
 
 interface NearStore {
   id: string
@@ -47,7 +48,7 @@ export default function StoresNearPage() {
     setLoading(true)
     setError(null)
     const { data, error } = await createClient().rpc("stores_near", { p_home_id: homeId })
-    if (error) setError(error.message)
+    if (error) setError(friendlyError(error, error.message))
     setStores((data ?? []) as NearStore[])
     setLoading(false)
   }, [homeId])
@@ -68,7 +69,7 @@ export default function StoresNearPage() {
       if (res.error) throw res.error
       setStores((prev) => prev.map((x) => (x.id === s.id ? { ...x, saved: !s.saved } : x)))
     } catch (err) {
-      setError(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Could not save")
+      setError(friendlyError(err, "Could not save"))
     } finally {
       setBusy(null)
     }

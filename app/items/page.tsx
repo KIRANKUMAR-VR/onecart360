@@ -19,6 +19,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { formatQuantity } from "@/lib/catalogue"
+import { friendlyError } from "@/lib/offline"
 
 export default function ItemsPage() {
   const { items, addItem, addItems, updateItem, deleteItem, isLoading, error } = useItems()
@@ -46,7 +47,7 @@ export default function ItemsPage() {
         await addItem(name, quantity, unit, category, productId, levels)
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'An error occurred'
+      const message = friendlyError(err, 'An error occurred')
       setApiError(message)
     }
   }
@@ -71,7 +72,7 @@ export default function ItemsPage() {
       if (editingItem?.id === id) setEditingItem(null)
       setConfirmDelete(null)
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Failed to delete item')
+      setApiError(friendlyError(err, 'Failed to delete item'))
       setConfirmDelete(null)
     } finally {
       setIsDeleting(false)

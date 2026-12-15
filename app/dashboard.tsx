@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 import type { PantryItemData } from "@/components/pantry-item"
+import { friendlyError } from "@/lib/offline"
 
 type FilterType = "all" | "low" | "expiring" | "in-stock"
 
@@ -62,7 +63,7 @@ function DashboardItemCard({
       setBusy(true)
       await onAdjust(item.id, delta)
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not update")
+      alert(friendlyError(err, "Could not update"))
     } finally {
       setBusy(false)
     }
@@ -517,7 +518,7 @@ function RestoreAccount({ deletedAt }: { deletedAt: string }) {
       if (error) throw error
       window.location.assign("/")
     } catch (err) {
-      setError(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Could not restore the account")
+      setError(friendlyError(err, "Could not restore the account"))
       setBusy(false)
     }
   }

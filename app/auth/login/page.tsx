@@ -11,6 +11,7 @@ import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { Eye, EyeOff, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { friendlyError } from "@/lib/offline"
 
 export default function Page() {
   const [email, setEmail] = useState('')
@@ -98,7 +99,7 @@ export default function Page() {
       }
       router.push(safeNextPath('/'))
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'An error occurred'
+      const message = friendlyError(err, 'An error occurred')
       setError(message)
     } finally {
       setIsLoading(false)
