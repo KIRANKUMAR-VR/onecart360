@@ -52,8 +52,10 @@ function buildMessage(from: string, mail: Mail): string {
 export async function sendMail(mail: Mail): Promise<void> {
   const host = process.env.SMTP_HOST!
   const port = Number(process.env.SMTP_PORT || 465)
-  const user = process.env.SMTP_USER!
-  const pass = process.env.SMTP_PASS!
+  const user = process.env.SMTP_USER!.trim()
+  const rawPass = process.env.SMTP_PASS!
+  // A pasted password often carries a stray space or line break.
+  const pass = rawPass.replace(/^[\s\u200b\ufeff]+|[\s\u200b\ufeff]+$/g, "")
   const from = process.env.SMTP_FROM || user
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(mail.to)) throw new Error("Invalid email address")
 
@@ -94,7 +96,23 @@ export async function sendMail(mail: Mail): Promise<void> {
   try {
     await expect(reply(), "220")
     await cmd(`EHLO onecart360.com`, "250")
-    await cmd(`AUTH PLAIN ${b64(`\0${user}\0${pass}`)}`, "235")
+    // Try AUTH PLAIN, then AUTH LOGIN; servers differ in which they accept.
+    try {
+      await cmd(`AUTH PLAIN ${b64(`\0${user}\0${pass}`)}`, "235")
+    } catch (plainErr) {
+      try {
+        await cmd("AUTH LOGIN", "334")
+        await cmd(b64(user), "334")
+        await cmd(b64(pass), "235")
+      } catch {
+        // Never log the password itself: only its shape, to spot paste mistakes.
+        console.error(
+          `SMTP login refused for ${user}: password length ${pass.length}` +
+            (rawPass.length !== pass.length ? ` (removed ${rawPass.length - pass.length} spaces/line breaks)` : ""),
+        )
+        throw plainErr
+      }
+    }
     await cmd(`MAIL FROM:<${from}>`, "250")
     await cmd(`RCPT TO:<${mail.to}>`, "25")
     await cmd("DATA", "354")
