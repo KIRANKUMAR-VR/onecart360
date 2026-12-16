@@ -12,6 +12,7 @@ export const CATEGORY_IMAGES: Record<string, string> = {
   "Fruits": "/products/fluent/basket.webp",
   "Health & First Aid": "/products/fluent/adhesive-bandage.webp",
   "Kitchenware & Utensils": "/products/fluent/cooking.webp",
+  "Meat & Fish": "/products/fluent/poultry-leg.webp",
   "Oils & Ghee": "/products/fluent/jar.webp",
   "Packaged Food & Snacks": "/products/fluent/canned-food.webp",
   "Personal Care": "/products/fluent/lotion-bottle.webp",
