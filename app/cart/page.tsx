@@ -7,6 +7,8 @@ import {
 } from "lucide-react"
 import { useItems, type CartLine } from "@/contexts/items-context"
 import { ItemThumb } from "@/components/item-thumb"
+import { ViewToggle } from "@/components/view-toggle"
+import { useViewMode } from "@/lib/view-mode"
 import { createClient } from "@/lib/supabase/client"
 import { useHome } from "@/contexts/home-context"
 import { useFeature } from "@/lib/features"
@@ -444,6 +446,17 @@ function QuickAdd() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [homeView, setHomeView] = useViewMode("browse-home", "list")
+  const [picksView, setPicksView] = useViewMode("browse-picks", "grid")
+  const view = tab === "home" ? homeView : picksView
+  const setView = tab === "home" ? setHomeView : setPicksView
+  const grid = view === "grid"
+  const listCls = grid
+    ? "mt-2 grid max-h-[34rem] grid-cols-2 gap-2 overflow-y-auto px-3 pb-3 sm:grid-cols-3"
+    : "mt-2 max-h-[26rem] divide-y divide-border/60 overflow-y-auto"
+  const rowCls = grid ? "flex flex-col gap-1.5 rounded-xl border border-border/60 p-2" : "flex items-center gap-3 px-3 py-2.5"
+  const thumbCls = grid ? "aspect-square h-auto w-full rounded-lg" : undefined
+  const textCls = grid ? "min-w-0" : "min-w-0 flex-1"
 
   useEffect(() => {
     if (tab !== "list" || catalogue) return
@@ -483,19 +496,20 @@ function QuickAdd() {
 
   const AddButton = ({ inCart, busy, onClick, label }: { inCart: boolean; busy: boolean; onClick: () => void; label: string }) =>
     inCart ? (
-      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2.5 text-xs font-semibold text-primary">
+      <span className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2.5 text-xs font-semibold text-primary", grid && "mt-auto w-full justify-center")}>
         <Check className="h-3.5 w-3.5" /> In cart
       </span>
     ) : (
-      <Button variant="outline" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={onClick} disabled={busy} aria-label={label}>
+      <Button variant="outline" size="sm" className={cn("h-8 shrink-0 px-2.5 text-xs", grid && "mt-auto w-full")} onClick={onClick} disabled={busy} aria-label={label}>
         <Plus className="mr-1 h-3.5 w-3.5" /> Add
       </Button>
     )
 
   return (
     <section className="rounded-2xl border border-border/70 bg-card shadow-sm">
-      <div className="flex items-center justify-between gap-2 px-3 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
         <h2 className="text-sm font-semibold">Browse and add</h2>
+        <div className="flex items-center gap-2">
         <div className="flex rounded-lg bg-muted p-0.5 text-xs font-semibold">
           {([["home", "At home"], ["list", "OneCart picks"]] as const).map(([value, label]) => (
             <button
@@ -507,20 +521,22 @@ function QuickAdd() {
             </button>
           ))}
         </div>
+        <ViewToggle value={view} onChange={setView} className="[&>button]:h-8 [&>button]:w-8" />
+        </div>
       </div>
 
       {tab === "home" ? (
         homeItems.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Add from OneCart picks instead.</p>
         ) : (
-          <ul className="mt-2 max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
+          <ul className={listCls}>
             {homeItems.map((i) => {
               const need = i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit)
               return (
-                <li key={i.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <ItemThumb productId={i.productId} name={i.name} category={i.category} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{i.name}</p>
+                <li key={i.id} className={rowCls}>
+                  <ItemThumb productId={i.productId} name={i.name} category={i.category} className={thumbCls} />
+                  <div className={textCls}>
+                    <p className={cn("text-sm font-medium", grid ? "line-clamp-2 leading-tight" : "truncate")}>{i.name}</p>
                     <p className={cn("text-xs", i.inStock ? "text-muted-foreground" : "font-medium text-yellow-700")}>
                       {formatQuantity(i.quantity)} {i.unit} left{!i.inStock ? " · running low" : ""}
                     </p>
@@ -558,7 +574,7 @@ function QuickAdd() {
               </button>
             ))}
           </div>
-          <ul className="mt-1 max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
+          <ul className={listCls}>
             {products.map((p) => {
               const atHome = homeByProduct.get(p.id)
               const inCart = atHome ? cartByItem.has(atHome.id) : cartProducts.has(p.id)
@@ -566,10 +582,10 @@ function QuickAdd() {
                 ? atHome.targetLevel != null && atHome.targetLevel > atHome.quantity ? round(atHome.targetLevel - atHome.quantity) : stepFor(atHome.unit)
                 : defaultBuy(p.unit)
               return (
-                <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <ItemThumb productId={p.id} imageUrl={p.imageUrl} name={p.name} category={p.category} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{p.name}</p>
+                <li key={p.id} className={rowCls}>
+                  <ItemThumb productId={p.id} imageUrl={p.imageUrl} name={p.name} category={p.category} className={thumbCls} />
+                  <div className={textCls}>
+                    <p className={cn("text-sm font-medium", grid ? "line-clamp-2 leading-tight" : "truncate")}>{p.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {atHome ? `${formatQuantity(atHome.quantity)} ${atHome.unit} at home` : `Adds ${formatQuantity(qty)} ${p.unit}`}
                     </p>

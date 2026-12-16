@@ -5,6 +5,8 @@ import Link from "next/link"
 import { ArrowLeft, Package, Pencil } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
 import { ItemThumb } from "@/components/item-thumb"
+import { ViewToggle } from "@/components/view-toggle"
+import { useViewMode } from "@/lib/view-mode"
 import { AddItemForm } from "@/components/add-item-form"
 import { ImportItems } from "@/components/import-items"
 import { Button } from "@/components/ui/button"
@@ -25,6 +27,7 @@ import { friendlyError } from "@/lib/offline"
 export default function ItemsPage() {
   const { items, addItem, addItems, updateItem, deleteItem, isLoading, error } = useItems()
   const [editingItem, setEditingItem] = useState<PantryItemData | null>(null)
+  const [view, setView] = useViewMode("items", "list")
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const openItem = openItemId ? items.find((i) => i.id === openItemId) ?? null : null
   const [confirmDelete, setConfirmDelete] = useState<PantryItemData | null>(null)
@@ -146,9 +149,12 @@ export default function ItemsPage() {
         <Separator className="my-6" />
 
         <section aria-label="Added items">
-          <h2 className="text-lg font-semibold mb-4">
-            Added Items ({items.length})
-          </h2>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">
+              Added Items ({items.length})
+            </h2>
+            {items.length > 0 && <ViewToggle value={view} onChange={setView} />}
+          </div>
 
           {items.length === 0 ? (
             <Empty>
@@ -162,6 +168,45 @@ export default function ItemsPage() {
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
+          ) : view === "grid" ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className={`flex flex-col rounded-2xl border bg-card p-2 shadow-sm ${
+                    editingItem?.id === item.id ? "ring-2 ring-primary" : ""
+                  } ${!item.inStock ? "border-yellow-200 bg-yellow-50/60" : "border-border/60"}`}
+                >
+                  <div className="relative">
+                    <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
+                    {!item.inStock && (
+                      <span className="absolute left-1.5 top-1.5 rounded-full border border-yellow-200 bg-yellow-100 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-800">
+                        {item.quantity <= 0 ? "Finished" : "Low"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-tight">{item.name}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {formatQuantity(item.quantity)} {item.unit} · {item.category}
+                  </p>
+                  <div className="mt-auto flex items-center gap-1 pt-2">
+                    <Button variant="outline" size="sm" className="h-8 flex-1 px-2" onClick={() => handleEdit(item)}>
+                      <Pencil className="h-3.5 w-3.5 mr-1" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => setConfirmDelete(item)}
+                      aria-label={`Delete ${item.name}`}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="flex flex-col gap-3">
               {items.map((item) => (
