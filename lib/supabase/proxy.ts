@@ -1,6 +1,27 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+// A phone can keep an old sign-in (expired, signed out elsewhere, or replaced on
+// another tab). Supabase then answers "Invalid Refresh Token". Treat it as signed
+// out and clear the old sign-in cookies so the error doesn't repeat on every page.
+const STALE_SESSION_CODES = new Set([
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+  'session_not_found',
+  'session_expired',
+])
+
+function isStaleSession(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const e = error as { code?: string; message?: string }
+  return (
+    (typeof e.code === 'string' && STALE_SESSION_CODES.has(e.code)) ||
+    (typeof e.message === 'string' && /refresh token/i.test(e.message))
+  )
+}
+
+const isAuthCookie = (name: string) => name.startsWith('sb-') && name.includes('-auth-token')
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -67,7 +88,16 @@ export async function updateSession(request: NextRequest) {
   // with the Supabase client, your users may be randomly logged out.
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser()
+
+  if (!user && isStaleSession(authError)) {
+    for (const { name } of request.cookies.getAll()) {
+      if (!isAuthCookie(name)) continue
+      request.cookies.delete(name)
+      supabaseResponse.cookies.set(name, '', { path: '/', maxAge: 0 })
+    }
+  }
 
   // Only redirect (not API routes — they handle their own 401)
   const isApiRoute = pathname.startsWith('/api/')
@@ -89,7 +119,7 @@ export async function updateSession(request: NextRequest) {
     // Come back to the page they were opening after logging in.
     url.search = ''
     url.searchParams.set('next', pathname + request.nextUrl.search)
-    return NextResponse.redirect(url)
+    return withCookies(NextResponse.redirect(url), supabaseResponse)
   }
 
   // If a recovery session lands on / (Supabase default redirect when no redirectTo
@@ -102,7 +132,7 @@ export async function updateSession(request: NextRequest) {
       const url = request.nextUrl.clone()
       url.pathname = '/auth/reset-password'
       url.searchParams.delete('type')
-      return NextResponse.redirect(url)
+      return withCookies(NextResponse.redirect(url), supabaseResponse)
     }
   }
 
@@ -120,4 +150,10 @@ export async function updateSession(request: NextRequest) {
   // of sync and terminate the user's session prematurely!
 
   return supabaseResponse
+}
+
+/** Keep any sign-in cookie changes (refreshed or cleared) when redirecting. */
+function withCookies(target: NextResponse, source: NextResponse): NextResponse {
+  for (const cookie of source.cookies.getAll()) target.cookies.set(cookie)
+  return target
 }
