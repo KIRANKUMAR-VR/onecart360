@@ -1,9 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Home as HomeIcon, MapPin, PauseCircle, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowLeft, Camera, Home as HomeIcon, MapPin, PauseCircle, RotateCcw, Trash2 } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
+import { HomeAvatar } from "@/components/home-avatar"
+import { removeHomePhoto, uploadHomePhoto } from "@/lib/home-photo"
 import { createClient } from "@/lib/supabase/client"
 import { todayIST } from "@/lib/catalogue"
 import { Button } from "@/components/ui/button"
@@ -47,6 +49,8 @@ export default function HomeSettingsPage() {
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deletedHomes, setDeletedHomes] = useState<DeletedHome[]>([])
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
 
   useEffect(() => {
     if (!currentHome) return
@@ -79,6 +83,37 @@ export default function HomeSettingsPage() {
   const flash = (m: string) => {
     setNotice(m)
     setTimeout(() => setNotice(null), 3000)
+  }
+
+  const changePhoto = async (file: File | undefined) => {
+    if (photoInput.current) photoInput.current.value = ""
+    if (!file || !currentHome) return
+    setError(null)
+    setPhotoBusy(true)
+    try {
+      await uploadHomePhoto(currentHome.id, file, currentHome.photoPath)
+      await reloadHomes()
+      flash("Home photo saved.")
+    } catch (err) {
+      setError(messageOf(err, "Couldn't save the photo. Please try again."))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const deletePhoto = async () => {
+    if (!currentHome?.photoPath) return
+    setError(null)
+    setPhotoBusy(true)
+    try {
+      await removeHomePhoto(currentHome.id, currentHome.photoPath)
+      await reloadHomes()
+      flash("Home photo removed.")
+    } catch (err) {
+      setError(messageOf(err, "Couldn't remove the photo. Please try again."))
+    } finally {
+      setPhotoBusy(false)
+    }
   }
 
   const run = async (fn: () => Promise<void>) => {
@@ -202,7 +237,7 @@ export default function HomeSettingsPage() {
           </Card>
         ) : !isOwner ? (
           <Card className="gap-2 p-4">
-            <h2 className="flex items-center gap-2 font-semibold"><HomeIcon className="h-4 w-4 text-primary" /> {currentHome.name}</h2>
+            <h2 className="flex items-center gap-2 font-semibold"><HomeAvatar name={currentHome.name} photoPath={currentHome.photoPath} className="h-10 w-10" /> {currentHome.name}</h2>
             {currentHome.address && <p className="text-sm text-muted-foreground">{currentHome.address}{currentHome.pincode ? ` · ${currentHome.pincode}` : ""}</p>}
             <p className="text-sm text-muted-foreground">Only the home owner can change these settings. You can leave this home on the Family page.</p>
             <Button asChild variant="outline"><Link href="/family">Family page</Link></Button>
@@ -212,6 +247,25 @@ export default function HomeSettingsPage() {
             <Card className="gap-0 p-4">
               <h2 className="flex items-center gap-2 font-semibold"><HomeIcon className="h-4 w-4 text-primary" /> Home details</h2>
               <div className="mt-4 flex flex-col gap-3">
+                <div className="flex items-center gap-4">
+                  <HomeAvatar name={currentHome.name} photoPath={currentHome.photoPath} className="h-16 w-16 text-2xl" />
+                  <div className="flex flex-col gap-1.5">
+                    <p className="text-xs font-medium">Home photo</p>
+                    <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => void changePhoto(e.target.files?.[0])} />
+                    <div className="flex items-center gap-2">
+                      <Button type="button" variant="outline" size="sm" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+                        <Camera className="mr-1.5 h-4 w-4" />
+                        {photoBusy ? "Saving…" : currentHome.photoPath ? "Change photo" : "Add photo"}
+                      </Button>
+                      {currentHome.photoPath && (
+                        <Button type="button" variant="ghost" size="sm" disabled={photoBusy} onClick={() => void deletePhoto()}>
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Only family members in this home can see it.</p>
+                  </div>
+                </div>
                 <div>
                   <Label htmlFor="h-name" className="text-xs">Home name</Label>
                   <Input id="h-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="mt-1" />
