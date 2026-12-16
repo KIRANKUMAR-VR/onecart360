@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, CalendarClock, Plus, Search, Trash2, X } from "lucide-react"
+import { AlertTriangle, ArrowLeft, CalendarClock, Camera, Loader2, Plus, Search, Trash2, X } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { useItems } from "@/contexts/items-context"
 import { createClient } from "@/lib/supabase/client"
@@ -32,6 +32,44 @@ interface Line {
   unit: string
   expiry: string
   showExpiry: boolean
+  /** Text as printed on a scanned bill, remembered as a match when saved. */
+  billText?: string
+  /** The name read from the bill, used if the family says it's a new item. */
+  scanName?: string
+  /** A scanned line the family should check before saving. */
+  unsure?: boolean
+}
+
+interface ScannedLine {
+  billText: string
+  name: string
+  readName: string
+  quantity: number
+  unit: string
+  price: number | null
+  itemId: string | null
+  sure: boolean
+}
+
+// Phone photos are large: shrink to at most 1600px on the long side as JPEG.
+async function shrinkPhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error("That file isn't a photo we can read."))
+      el.src = url
+    })
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.round(img.naturalWidth * scale)
+    canvas.height = Math.round(img.naturalHeight * scale)
+    canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL("image/jpeg", 0.82)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 const newKey = () => Math.random().toString(36).slice(2)
@@ -54,6 +92,9 @@ export default function RecordShoppingPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const reqId = useRef(0)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [scanning, setScanning] = useState(false)
+  const [scanInfo, setScanInfo] = useState<{ shop: string | null; count: number; unsure: number; scansLeft: number | null } | null>(null)
 
   const q = text.trim().toLowerCase()
   const homeHits = useMemo(
@@ -92,6 +133,61 @@ export default function RecordShoppingPage() {
   const update = (key: string, patch: Partial<Line>) =>
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
+  const scanBill = async (file: File | undefined) => {
+    if (!file || !currentHome) return
+    setError(null)
+    if (!isOnline) return setError("You're offline. Scanning a bill needs a connection.")
+    setScanning(true)
+    try {
+      const image = await shrinkPhoto(file)
+      const res = await fetch("/api/bill-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ homeId: currentHome.id, image }),
+      })
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string; shop?: string | null; date?: string | null; total?: number | null; lines?: ScannedLine[]; scansLeft?: number | null
+      }
+      if (!res.ok || !Array.isArray(body.lines)) throw new Error(body.error ?? "Couldn't read the bill. Try again.")
+      const byId = new Map(items.map((i) => [i.id, i]))
+      const scanned: Line[] = body.lines.map((l) => {
+        const item = l.itemId ? byId.get(l.itemId) : undefined
+        return {
+          key: newKey(),
+          kind: item ? "item" : "custom",
+          id: item?.id,
+          name: item ? item.name : l.name,
+          quantity: formatQuantity(l.quantity),
+          unit: item ? item.unit : l.unit,
+          expiry: "",
+          showExpiry: false,
+          billText: l.billText || undefined,
+          scanName: l.readName || l.name,
+          unsure: !l.sure,
+        }
+      })
+      setLines((prev) => [...prev, ...scanned])
+      if (body.date && body.date <= todayIST()) setDate(body.date)
+      if (body.total != null && !total.trim()) setTotal(String(body.total))
+      setScanInfo({ shop: body.shop ?? null, count: scanned.length, unsure: scanned.filter((l) => l.unsure).length, scansLeft: body.scansLeft ?? null })
+    } catch (err) {
+      setError(messageOf(err, "Couldn't read the bill. Try again."))
+    } finally {
+      setScanning(false)
+      if (photoInput.current) photoInput.current.value = ""
+    }
+  }
+
+  // Change what a scanned line is: one of the home's items, or a new item.
+  const rematch = (l: Line, value: string) => {
+    if (value === "__new") {
+      update(l.key, { kind: "custom", id: undefined, name: l.scanName ?? l.name, unsure: false })
+      return
+    }
+    const item = items.find((i) => i.id === value)
+    if (item) update(l.key, { kind: "item", id: item.id, name: item.name, unit: item.unit, unsure: false })
+  }
+
   const save = async () => {
     setError(null)
     if (!currentHome) return setError("Choose a home first.")
@@ -120,6 +216,11 @@ export default function RecordShoppingPage() {
         p_total: t,
       })
       if (error) throw error
+      // Remember confirmed matches so the next bill from this shop matches by itself.
+      const learnt = lines.filter((l) => l.billText && l.kind === "item" && l.id).map((l) => ({ text: l.billText, item_id: l.id }))
+      if (learnt.length > 0) {
+        await createClient().rpc("remember_bill_aliases", { p_home_id: currentHome.id, p_pairs: learnt }).then(() => undefined, () => undefined)
+      }
       await refresh()
       router.push("/purchases?recorded=1")
     } catch (err) {
@@ -137,7 +238,7 @@ export default function RecordShoppingPage() {
           </Button>
           <div className="min-w-0">
             <h1 className="text-lg font-bold leading-tight">Record shopping</h1>
-            <p className="truncate text-xs text-muted-foreground">Bought something that wasn&apos;t in the cart</p>
+            <p className="truncate text-xs text-muted-foreground">Scan the bill, or add what you bought</p>
           </div>
         </div>
       </header>
@@ -149,6 +250,36 @@ export default function RecordShoppingPage() {
             <Input id="rs-date" type="date" max={todayIST()} value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-10 w-44" />
           </div>
           <p className="pb-2 text-xs text-muted-foreground">Stock goes up, and it shows in purchase history.</p>
+        </div>
+
+        {/* Scan a bill */}
+        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3">
+          <input
+            ref={photoInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => void scanBill(e.target.files?.[0])}
+          />
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Have the bill?</p>
+              <p className="text-xs text-muted-foreground">Take a photo and we&apos;ll fill this in. You check it before saving.</p>
+            </div>
+            <Button onClick={() => photoInput.current?.click()} disabled={scanning} className="shrink-0">
+              {scanning ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Camera className="mr-1.5 h-4 w-4" />}
+              {scanning ? "Reading…" : "Scan bill"}
+            </Button>
+          </div>
+          {scanning && <p className="mt-2 text-xs text-muted-foreground">Reading your bill. This takes a few seconds.</p>}
+          {scanInfo && !scanning && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Read {scanInfo.count} item{scanInfo.count === 1 ? "" : "s"}{scanInfo.shop ? ` from ${scanInfo.shop}` : ""}.{" "}
+              {scanInfo.unsure > 0 ? `Check the ${scanInfo.unsure} highlighted, then save.` : "Check the quantities, then save."}
+              {scanInfo.scansLeft != null && ` ${scanInfo.scansLeft} scans left this month.`}
+            </p>
+          )}
+          <p className="mt-2 text-[11px] text-muted-foreground">The photo is read by AI and not kept.</p>
         </div>
 
         {/* Find what was bought */}
@@ -205,7 +336,7 @@ export default function RecordShoppingPage() {
         {lines.length > 0 && (
           <ul className="flex flex-col gap-2">
             {lines.map((l) => (
-              <li key={l.key} className="rounded-xl border border-border/60 bg-card p-3 shadow-sm">
+              <li key={l.key} className={cn("rounded-xl border bg-card p-3 shadow-sm", l.unsure ? "border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20" : "border-border/60")}>
                 <div className="flex items-center gap-2">
                   <p className="min-w-0 flex-1 truncate text-sm font-semibold">{l.name}</p>
                   {l.kind === "custom" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">New item</span>}
@@ -240,6 +371,26 @@ export default function RecordShoppingPage() {
                     </div>
                   )}
                 </div>
+                {l.billText && (
+                  <div className="mt-2">
+                    <p className={cn("flex items-center gap-1 text-xs", l.unsure ? "text-amber-900 dark:text-amber-200" : "text-muted-foreground")}>
+                      {l.unsure && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                      {l.unsure ? "Check this. " : ""}On the bill: “{l.billText}”
+                    </p>
+                    <div className="mt-1.5">
+                      <Label className="text-xs">This is</Label>
+                      <Select value={l.kind === "item" && l.id ? l.id : "__new"} onValueChange={(v) => rematch(l, v)}>
+                        <SelectTrigger className="mt-1 h-9 w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__new">A new item: {l.scanName ?? l.name}</SelectItem>
+                          {items.map((i) => (
+                            <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
                 {l.kind === "item" && cartByItem.has(l.id ?? "") && (
                   <p className="mt-2 text-xs text-muted-foreground">On the cart — it will be taken off (or reduced if you bought less).</p>
                 )}

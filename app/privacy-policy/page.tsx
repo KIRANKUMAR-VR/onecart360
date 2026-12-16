@@ -30,6 +30,7 @@ const sections = [
             <li>Your home&apos;s name, and its address and pincode if you add them</li>
             <li>Family members you add: their names, and their mobile number or email if you enter them</li>
             <li>Items, stock levels, expiry dates, shopping cart and purchases recorded in the app</li>
+            <li>Bill photos you scan: read by an AI service (through Vercel AI Gateway) to list what you bought, then discarded. We keep only the items you save and the bill wording you matched to your items</li>
             <li>Store orders you send: the items, the stores you chose, their replies and your decision</li>
             <li>If you run a store: shop name, owner name, phone, address, map location, delivery distance, opening hours and UPI ID</li>
             <li>Shops you suggest to us: the name, phone and area you enter</li>
