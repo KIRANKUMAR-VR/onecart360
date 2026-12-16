@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { LegalModal, type LegalModalType } from '@/components/legal-modal'
 import { safeNextPath } from '@/lib/safe-next'
 import { friendlyError } from "@/lib/offline"
+import { useCaptcha, CAPTCHA_WAIT_MESSAGE } from "@/components/turnstile"
 
 function getPasswordStrength(password: string): {
   score: number
@@ -42,6 +43,7 @@ function getPasswordStrength(password: string): {
 }
 
 export default function Page() {
+  const captcha = useCaptcha()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -109,6 +111,12 @@ export default function Page() {
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
 
+    if (!captcha.ready) {
+      setError(CAPTCHA_WAIT_MESSAGE)
+      return
+    }
+    const captchaToken = captcha.token
+
     const supabase = createClient()
     setIsLoading(true)
 
@@ -126,11 +134,16 @@ export default function Page() {
             ...(isStore ? {} : { household_name: householdName }),
           },
           emailRedirectTo: redirectTo,
+          captchaToken,
         },
       })
 
       if (error) {
         const msg = error.message.toLowerCase()
+        if (msg.includes('captcha')) {
+          setError('The security check failed. Please try again.')
+          return
+        }
         const isEmailError =
           msg.includes('confirmation email') ||
           msg.includes('sending email') ||
@@ -176,6 +189,7 @@ export default function Page() {
       setError(errorMessage)
     } finally {
       setIsLoading(false)
+      captcha.reset()
     }
   }
 
@@ -479,6 +493,8 @@ export default function Page() {
                       </p>
                     </div>
                   )}
+
+                  {captcha.widget}
 
                   {/* Submit */}
                   <Button

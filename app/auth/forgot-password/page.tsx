@@ -10,9 +10,11 @@ import { useState, useEffect } from 'react'
 import { ArrowLeft, XCircle, CheckCircle, Mail } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { friendlyError } from "@/lib/offline"
+import { useCaptcha, CAPTCHA_WAIT_MESSAGE } from "@/components/turnstile"
 
 
 export default function ForgotPasswordPage() {
+  const captcha = useCaptcha()
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +53,12 @@ export default function ForgotPasswordPage() {
     // browser that requested it (it needs a code-verifier stored there), so it
     // fails when the email is opened on a phone or inside the mail app.
     // The implicit link works on any device.
+    if (!captcha.ready) {
+      setError(CAPTCHA_WAIT_MESSAGE)
+      return
+    }
+    const captchaToken = captcha.token
+
     const supabase = createImplicitClient()
     setIsLoading(true)
 
@@ -66,14 +74,21 @@ export default function ForgotPasswordPage() {
         process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
         window.location.origin
       const redirectTo = `${appOrigin}/auth/callback?next=/auth/reset-password`
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
-      if (error) throw error
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo, captchaToken })
+      if (error) {
+        if (error.message.toLowerCase().includes('captcha')) {
+          setError('The security check failed. Please try again.')
+          return
+        }
+        throw error
+      }
       setIsSent(true)
     } catch (err: unknown) {
       const message = friendlyError(err, 'Something went wrong. Please try again.')
       setError(message)
     } finally {
       setIsLoading(false)
+      captcha.reset()
     }
   }
 
@@ -175,6 +190,8 @@ export default function ForgotPasswordPage() {
                         </p>
                       </div>
                     )}
+
+                    {captcha.widget}
 
                     {/* Submit */}
                     <Button
