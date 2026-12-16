@@ -13,7 +13,7 @@ interface ImageIndex {
   byName: Record<string, string>
 }
 
-const STORE_KEY = "oc360.product-images.v1"
+const STORE_KEY = "oc360.product-images.v2"
 const MAX_AGE = 1000 * 60 * 60 * 24 // refresh daily
 let index: ImageIndex | null = null
 let pending: Promise<ImageIndex> | null = null
@@ -121,8 +121,11 @@ export interface ImageFor {
 export function pickImage(index: ImageIndex | null, item: ImageFor): string {
   if (item.imageUrl) return item.imageUrl
   if (index) {
-    if (item.productId && index.byId[item.productId]) return index.byId[item.productId]
-    if (item.name) {
+    if (item.productId) {
+      // A linked product with no picture of its own uses its category's picture,
+      // not a look-alike by name ("Brinjal (Green)" is not the purple one).
+      if (index.byId[item.productId]) return index.byId[item.productId]
+    } else if (item.name) {
       const key = nameKey(item.name)
       if (index.byName[key]) return index.byName[key]
       // "Toor Dal (Regular)" → try the part before the variant.
