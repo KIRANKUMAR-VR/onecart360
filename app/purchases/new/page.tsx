@@ -22,7 +22,7 @@ interface ProductHit {
   unit: string
 }
 
-/** One thing bought. Items at home and ready-made list products keep their own unit. */
+/** One thing bought. Items at home and OneCart picks keep their own unit. */
 interface Line {
   key: string
   kind: "item" | "product" | "custom"
@@ -311,7 +311,7 @@ export default function RecordShoppingPage() {
                   <span className="shrink-0 text-xs text-muted-foreground">{formatQuantity(i.quantity)} {i.unit} left</span>
                 </button>
               ))}
-              {productHits.length > 0 && <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From the ready-made list</p>}
+              {productHits.length > 0 && <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From OneCart picks</p>}
               {productHits.map((p) => (
                 <button
                   key={p.id}

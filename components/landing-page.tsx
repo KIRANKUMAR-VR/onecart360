@@ -67,7 +67,7 @@ const features = [
   },
   {
     icon: Search,
-    title: 'Ready-made list, or add anything',
+    title: 'OneCart picks, or add anything',
     copy: 'Hundreds of everyday items — dals, atta, masalas, dairy, cleaning, stationery, batteries, bulbs and more. Add anything else with your own categories.',
   },
   {
