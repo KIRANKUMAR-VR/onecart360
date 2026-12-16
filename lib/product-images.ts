@@ -13,7 +13,7 @@ interface ImageIndex {
   byName: Record<string, string>
 }
 
-const STORE_KEY = "oc360.product-images.v2"
+const STORE_KEY = "oc360.product-images.v3"
 const MAX_AGE = 1000 * 60 * 60 * 24 // refresh daily
 let index: ImageIndex | null = null
 let pending: Promise<ImageIndex> | null = null
