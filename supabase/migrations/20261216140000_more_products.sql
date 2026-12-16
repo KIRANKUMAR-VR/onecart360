@@ -485,7 +485,7 @@ with v(id, cat, sub, name, variant, unit, packs, low, target, freq, keywords) as
 ('2df92bde-30c3-489f-ae91-c1118b48e84b','Tools & Hardware',null,'Plug (3 pin)',null,'pcs','1 pc',0,1,null,'plug top'),
 ('d4844469-27ec-4562-8277-c985d8a20130','Tools & Hardware',null,'Switch',null,'pcs','1 pc',0,1,null,'switch'),
 ('d52a7281-a41c-4a5e-ba5a-6593cc9f4ac1','Tools & Hardware',null,'Holder (bulb)',null,'pcs','1 pc',0,1,null,'bulb holder'),
-('898a0af5-e9ea-4241-ba83-a1275f6281cb','Tools & Hardware',null,'Wire',null,'m','5 m, 10 m',0,1,null,'electrical wire'),
+('898a0af5-e9ea-4241-ba83-a1275f6281cb','Tools & Hardware',null,'Wire',null,'pcs','5 m, 10 m',0,1,null,'electrical wire'),
 ('f6d38841-ab9e-46fc-a25b-218e06463aba','Tools & Hardware',null,'Tester',null,'pcs','1 pc',0,1,null,'line tester'),
 ('f0de49fa-b813-4820-880d-1f708e8ff64d','Tools & Hardware',null,'Pliers',null,'pcs','1 pc',0,1,null,'plier'),
 ('54113120-91ee-4d19-b106-0419fe3fd863','Tools & Hardware',null,'Spanner set',null,'pcs','1 set',0,1,null,'wrench'),
