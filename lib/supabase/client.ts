@@ -12,10 +12,14 @@ export function createClient() {
     throw new Error('Missing Supabase credentials')
   }
 
-  return createBrowserClient(
-    supabaseUrl,
-    supabaseAnonKey,
-  )
+  // detectSessionInUrl is off: sign-in links are handled on purpose elsewhere
+  // (/auth/callback exchanges ?code= on the server; the reset page reads the
+  // #access_token itself). Left on, this shared client also tried to read a
+  // password-reset link, rejected its format and signed the page out, so the
+  // reset page reported a valid link as "expired".
+  return createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    auth: { detectSessionInUrl: false },
+  })
 }
 
 /**
@@ -49,6 +53,7 @@ export function createImplicitClient() {
   // still shared, so the session it creates is visible to createClient().
   return createBrowserClient(supabaseUrl, supabaseAnonKey, {
     isSingleton: false,
-    auth: { flowType: 'implicit' },
+    // Only sends the reset email; it never reads sign-in links itself.
+    auth: { flowType: 'implicit', detectSessionInUrl: false },
   })
 }

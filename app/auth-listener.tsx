@@ -25,6 +25,14 @@ export function AuthListener({ serverSignedIn }: { serverSignedIn: boolean }) {
       return
     }
 
+    // A sign-in link that landed here with ?code= (e.g. an email confirmation
+    // sent to the site address): let the server finish it.
+    const code = new URLSearchParams(window.location.search).get('code')
+    if (code) {
+      window.location.replace(`/auth/callback?code=${encodeURIComponent(code)}&next=/`)
+      return
+    }
+
     const supabase = createClient()
     const {
       data: { subscription },

@@ -1,6 +1,6 @@
 'use client'
 
-import { createClient, createImplicitClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -164,11 +164,10 @@ function ResetPasswordInner() {
     // Expired / used links come back as #error=access_denied&error_code=otp_expired
     const urlError     = searchParams.get('error') || hashParams.get('error') || hashParams.get('error_code')
 
-    // Reset emails use the IMPLICIT flow (see forgot-password). A PKCE client
-    // refuses to read #access_token from the URL, so the hash path must use
-    // the implicit client. Both share cookie storage, so updateUser() via
-    // createClient() later sees the same session.
-    const supabase = hasHashToken ? createImplicitClient() : createClient()
+    // One shared client for every path. The #access_token path signs in with
+    // setSession() below; no client reads the link by itself (that raced and
+    // signed the page out).
+    const supabase = createClient()
 
     if (process.env.NODE_ENV === 'development') {
       setDebugInfo({
@@ -208,28 +207,35 @@ function ResetPasswordInner() {
     }
 
     // ── Hash-fragment path (#access_token=...&type=recovery) ─────────────
+    // Sign in from the link directly. This also replaces any other account
+    // already signed in on this browser, so the new password goes to the
+    // account the reset email was for.
     if (hasHashToken) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        if (process.env.NODE_ENV === 'development') {
-          setDebugInfo((d) => d ? { ...d, sessionStatus: `event: ${event}` } : d)
-        }
-        if (event === 'PASSWORD_RECOVERY' || ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session)) {
+      const accessToken = hashParams.get('access_token') ?? ''
+      const refreshToken = hashParams.get('refresh_token') ?? ''
+      let cancelled = false
+      createClient()
+        .auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+        .then(({ data, error: sessionError }) => {
+          if (cancelled) return
+          if (process.env.NODE_ENV === 'development') {
+            setDebugInfo((d) => d ? { ...d, sessionStatus: sessionError ? `setSession error: ${sessionError.message}` : 'session set' } : d)
+          }
+          if (sessionError || !data.session) {
+            setErrorMessage('This password reset link is invalid or has expired. Please request a new one.')
+            setScreen('error')
+            return
+          }
           window.history.replaceState({}, '', '/auth/reset-password')
           setScreen('form')
-        }
-      })
-      const timer = setTimeout(() => {
-        setScreen((s) => {
-          if (s === 'verifying') {
-            setErrorMessage('This password reset link is invalid or has expired. Please request a new one.')
-            return 'error'
-          }
-          return s
         })
-      }, 12000)
+        .catch(() => {
+          if (cancelled) return
+          setErrorMessage('Could not open the reset link. Check your connection and try the link again.')
+          setScreen('error')
+        })
       return () => {
-        subscription.unsubscribe()
-        clearTimeout(timer)
+        cancelled = true
       }
     }
 
