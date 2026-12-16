@@ -14,6 +14,8 @@ import { FREQUENCIES, UNITS, expiryLabel, expiryState, formatQuantity, normalise
 import type { PantryItemData } from "@/components/pantry-item"
 import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
+import { useHome } from "@/contexts/home-context"
+import { ItemPhotos, removeItemPhotoFiles } from "@/components/item-photos"
 
 function parseNum(v: string): number | null {
   if (v.trim() === "") return null
@@ -32,6 +34,7 @@ function formatDate(d: string): string {
 
 export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onClose: () => void }) {
   const { cartByItem, recurringByItem, categories, setQuantity, updateItem, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
+  const { currentHome } = useHome()
   const rule = item ? recurringByItem.get(item.id) : undefined
   const cartLine = item ? cartByItem.get(item.id) : undefined
 
@@ -156,6 +159,8 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   const handleDelete = async () => {
     try {
       setBusy(true)
+      // The family's photos of this item go with it (best effort: the item is deleted either way).
+      await removeItemPhotoFiles(item.id).catch(() => undefined)
       await deleteItem(item.id)
       onClose()
     } catch (err) {
@@ -200,6 +205,9 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
                 </Select>
               </div>
             </section>
+
+            {/* The family's own photos (private to this home) */}
+            {currentHome && <ItemPhotos homeId={currentHome.id} itemId={item.id} itemName={item.name} />}
 
             {/* Quantity */}
             <section>
