@@ -529,12 +529,12 @@ function QuickAdd() {
         homeItems.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Add from OneCart picks instead.</p>
         ) : (
-          <ul className={listCls}>
-            {homeItems.map((i) => {
+          <ul key={`home-${homeView}`} className={listCls}>
+            {homeItems.map((i, idx) => {
               const need = i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit)
               return (
                 <li key={i.id} className={rowCls}>
-                  <ItemThumb productId={i.productId} name={i.name} category={i.category} className={thumbCls} />
+                  <ItemThumb productId={i.productId} name={i.name} category={i.category} className={thumbCls} eager={idx < 6} />
                   <div className={textCls}>
                     <p className={cn("text-sm font-medium", grid ? "line-clamp-2 leading-tight" : "truncate")}>{i.name}</p>
                     <p className={cn("text-xs", i.inStock ? "text-muted-foreground" : "font-medium text-yellow-700")}>
@@ -574,8 +574,8 @@ function QuickAdd() {
               </button>
             ))}
           </div>
-          <ul className={listCls}>
-            {products.map((p) => {
+          <ul key={`picks-${category}-${picksView}`} className={listCls}>
+            {products.map((p, idx) => {
               const atHome = homeByProduct.get(p.id)
               const inCart = atHome ? cartByItem.has(atHome.id) : cartProducts.has(p.id)
               const qty = atHome
@@ -583,7 +583,7 @@ function QuickAdd() {
                 : defaultBuy(p.unit)
               return (
                 <li key={p.id} className={rowCls}>
-                  <ItemThumb productId={p.id} imageUrl={p.imageUrl} name={p.name} category={p.category} className={thumbCls} />
+                  <ItemThumb productId={p.id} imageUrl={p.imageUrl} name={p.name} category={p.category} className={thumbCls} eager={idx < 6} />
                   <div className={textCls}>
                     <p className={cn("text-sm font-medium", grid ? "line-clamp-2 leading-tight" : "truncate")}>{p.name}</p>
                     <p className="text-xs text-muted-foreground">
