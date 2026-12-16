@@ -15,6 +15,8 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { HomeSwitcher } from "@/components/home-switcher"
 import { HomeAvatar } from "@/components/home-avatar"
 import { ItemThumb } from "@/components/item-thumb"
+import { ViewToggle } from "@/components/view-toggle"
+import { useViewMode, type ViewMode } from "@/lib/view-mode"
 import { useHome } from "@/contexts/home-context"
 import { expiryLabel, expiryState, formatQuantity, stepFor } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
@@ -48,10 +50,12 @@ function DashboardItemCard({
   regular,
   onAdjust,
   onOpen,
+  view = "list",
 }: {
   item: PantryItemData
   inCart: boolean
   regular: boolean
+  view?: ViewMode
   onAdjust: (id: string, delta: number) => Promise<void>
   onOpen: (item: PantryItemData) => void
 }) {
@@ -69,6 +73,58 @@ function DashboardItemCard({
     } finally {
       setBusy(false)
     }
+  }
+
+  if (view === "grid") {
+    const badge = !item.inStock
+      ? { text: item.quantity <= 0 ? "Finished" : "Low", cls: "bg-yellow-100 text-yellow-800 border-yellow-200" }
+      : expText
+        ? { text: expText, cls: exp.state === "expired" ? "bg-red-50 text-red-700 border-red-200" : "bg-orange-50 text-orange-700 border-orange-200" }
+        : inCart
+          ? { text: "In cart", cls: "bg-primary/10 text-primary border-primary/20" }
+          : regular
+            ? { text: "Regular", cls: "bg-sky-50 text-sky-700 border-sky-200" }
+            : null
+    return (
+      <div className={cn(
+        "flex flex-col rounded-2xl border bg-card p-2 shadow-sm transition-all duration-200",
+        !item.inStock ? "bg-low-stock-bg border-yellow-200" : "border-border/50",
+      )}>
+        <button className="relative text-left" onClick={() => onOpen(item)} aria-label={`Open ${item.name}`}>
+          <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
+          {badge && (
+            <span className={cn("absolute left-1.5 top-1.5 max-w-[85%] truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold", badge.cls)}>
+              {badge.text}
+            </span>
+          )}
+          <span className={cn("mt-1.5 line-clamp-2 block text-[13px] font-semibold leading-tight", !item.inStock && "text-low-stock")}>{item.name}</span>
+          <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.category}</span>
+        </button>
+        <div className="mt-auto flex items-center justify-between gap-1 pt-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-8 w-8 rounded-lg"
+            onClick={() => change(-step)}
+            disabled={busy || item.quantity <= 0}
+            aria-label={`Used ${step} ${item.unit} of ${item.name}`}
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+          <span className="min-w-0 truncate text-xs font-semibold">{formatQuantity(item.quantity)} {item.unit}</span>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-8 w-8 rounded-lg"
+            onClick={() => change(step)}
+            disabled={busy}
+            aria-label={`Added ${step} ${item.unit} of ${item.name}`}
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -196,6 +252,7 @@ export default function Dashboard() {
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const openItem = openItemId ? items.find(i => i.id === openItemId) ?? null : null
   const [search, setSearch] = useState("")
+  const [view, setView] = useViewMode("home", "list")
   const [filter, setFilter] = useState<FilterType>("all")
 
   const filteredItems = useMemo(() => {
@@ -330,8 +387,9 @@ export default function Dashboard() {
         {/* ── Search + Filter ── */}
         {!isLoading && items.length > 0 && (
           <div className="flex flex-col gap-3">
-            {/* Search */}
-            <div className="relative">
+            {/* Search + list/grid */}
+            <div className="flex items-center gap-2">
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 placeholder="Search items..."
@@ -348,6 +406,8 @@ export default function Dashboard() {
                   <X className="h-4 w-4" />
                 </button>
               )}
+            </div>
+              <ViewToggle value={view} onChange={setView} />
             </div>
 
             {/* Filter pills */}
@@ -439,7 +499,7 @@ export default function Dashboard() {
                   </button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <div className="flex flex-col gap-2 mt-2">
+                  <div className={cn("mt-2", view === "grid" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-col gap-2")}>
                     {outOfStockItems.map(item => (
                       <DashboardItemCard
                         key={item.id}
@@ -448,6 +508,7 @@ export default function Dashboard() {
                         regular={recurringByItem.has(item.id)}
                         onAdjust={adjustQuantity}
                         onOpen={(i) => setOpenItemId(i.id)}
+                        view={view}
                       />
                     ))}
                   </div>
@@ -474,7 +535,7 @@ export default function Dashboard() {
                   </button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <div className="flex flex-col gap-2 mt-2">
+                  <div className={cn("mt-2", view === "grid" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-col gap-2")}>
                     {inStockItems.map(item => (
                       <DashboardItemCard
                         key={item.id}
@@ -483,6 +544,7 @@ export default function Dashboard() {
                         regular={recurringByItem.has(item.id)}
                         onAdjust={adjustQuantity}
                         onOpen={(i) => setOpenItemId(i.id)}
+                        view={view}
                       />
                     ))}
                   </div>
