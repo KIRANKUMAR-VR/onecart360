@@ -12,10 +12,12 @@ const INVALID = "Invalid mobile number or password. Please try again."
 export async function POST(request: NextRequest) {
   let mobile = ""
   let password = ""
+  let captchaToken: string | undefined
   try {
-    const body = (await request.json()) as { mobile?: unknown; password?: unknown }
+    const body = (await request.json()) as { mobile?: unknown; password?: unknown; captchaToken?: unknown }
     mobile = typeof body.mobile === "string" ? body.mobile : ""
     password = typeof body.password === "string" ? body.password : ""
+    captchaToken = typeof body.captchaToken === "string" ? body.captchaToken : undefined
   } catch {
     return NextResponse.json({ error: "Bad request" }, { status: 400 })
   }
@@ -39,7 +41,7 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createClient()
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
   if (error) {
     const m = error.message.toLowerCase()
     if (m.includes("not confirmed")) {
@@ -47,6 +49,9 @@ export async function POST(request: NextRequest) {
         { error: "Please confirm your email first — check the inbox of the email you signed up with." },
         { status: 401 },
       )
+    }
+    if (m.includes("captcha")) {
+      return NextResponse.json({ error: "The security check failed. Please try again." }, { status: 400 })
     }
     if (m.includes("rate") || m.includes("too many")) {
       return NextResponse.json({ error: "Too many attempts. Please wait a few minutes and try again." }, { status: 429 })

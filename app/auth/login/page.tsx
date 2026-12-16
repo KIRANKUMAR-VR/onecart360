@@ -12,10 +12,12 @@ import Image from 'next/image'
 import { Eye, EyeOff, Mail, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { friendlyError } from "@/lib/offline"
+import { useCaptcha, CAPTCHA_WAIT_MESSAGE } from "@/components/turnstile"
 
 const CONFIRM_EMAIL_MESSAGE = 'Almost there! Please confirm your email first. Tap the link we sent to your inbox (check spam too), then log in.'
 
 export default function Page() {
+  const captcha = useCaptcha()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -64,6 +66,12 @@ export default function Page() {
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
 
+    if (!captcha.ready) {
+      setError(CAPTCHA_WAIT_MESSAGE)
+      return
+    }
+    const captchaToken = captcha.token
+
     const supabase = createClient()
     setIsLoading(true)
 
@@ -74,7 +82,7 @@ export default function Page() {
         const res = await fetch('/api/auth/mobile-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mobile: id, password }),
+          body: JSON.stringify({ mobile: id, password, captchaToken }),
         })
         const body = (await res.json().catch(() => ({}))) as { error?: string }
         if (!res.ok) {
@@ -85,9 +93,11 @@ export default function Page() {
         window.location.assign(safeNextPath('/'))
         return
       }
-      const { error } = await supabase.auth.signInWithPassword({ email: id, password })
+      const { error } = await supabase.auth.signInWithPassword({ email: id, password, options: { captchaToken } })
       if (error) {
-        if (
+        if (error.message.toLowerCase().includes('captcha')) {
+          setError('The security check failed. Please try again.')
+        } else if (
           error.message.toLowerCase().includes('invalid') ||
           error.message.toLowerCase().includes('credentials')
         ) {
@@ -105,6 +115,7 @@ export default function Page() {
       setError(message)
     } finally {
       setIsLoading(false)
+      captcha.reset()
     }
   }
 
@@ -249,6 +260,8 @@ export default function Page() {
                     </p>
                   </div>
                 )}
+
+                {captcha.widget}
 
                 {/* Submit */}
                 <Button
