@@ -187,7 +187,7 @@ export default function NewHomePage() {
             </div>
 
             {products.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Loading the product list...</p>
+              <p className="text-sm text-muted-foreground">Loading OneCart picks...</p>
             ) : (
               <Accordion type="multiple" className="w-full">
                 {groups.map(([category, { items }]) => {

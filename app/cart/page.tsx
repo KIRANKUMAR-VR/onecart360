@@ -164,7 +164,7 @@ function AddToCart() {
             )
           })}
           {productHits.length > 0 && (
-            <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From the ready-made list</p>
+            <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">From OneCart picks</p>
           )}
           {productHits.map((p) => (
             <button
@@ -368,7 +368,7 @@ function BuyDialog({
 }
 
 
-// ── Browse and add (home items + the ready-made list) ─────────────────
+// ── Browse and add (home items + OneCart picks) ─────────────────
 interface CatalogueProduct {
   id: string
   name: string
@@ -376,7 +376,7 @@ interface CatalogueProduct {
   category: string
 }
 
-// The ready-made list rarely changes: load it once per visit.
+// OneCart picks rarely change: load it once per visit.
 let catalogueCache: Promise<CatalogueProduct[]> | null = null
 
 function loadCatalogue(): Promise<CatalogueProduct[]> {
@@ -439,7 +439,7 @@ function QuickAdd() {
         setCatalogue(list)
         setCategory((c) => c ?? list[0]?.category ?? null)
       })
-      .catch(() => setLoadError("Could not load the ready-made list. Please try again."))
+      .catch(() => setLoadError("Could not load OneCart picks. Please try again."))
   }, [tab, catalogue])
 
   // Low items first, then the rest, A–Z.
@@ -484,7 +484,7 @@ function QuickAdd() {
       <div className="flex items-center justify-between gap-2 px-3 pt-3">
         <h2 className="text-sm font-semibold">Browse and add</h2>
         <div className="flex rounded-lg bg-muted p-0.5 text-xs font-semibold">
-          {([["home", "At home"], ["list", "Ready-made list"]] as const).map(([value, label]) => (
+          {([["home", "At home"], ["list", "OneCart picks"]] as const).map(([value, label]) => (
             <button
               key={value}
               onClick={() => setTab(value)}
@@ -498,7 +498,7 @@ function QuickAdd() {
 
       {tab === "home" ? (
         homeItems.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Use the ready-made list instead.</p>
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">No items at home yet. Add from OneCart picks instead.</p>
         ) : (
           <ul className="mt-2 max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
             {homeItems.map((i) => {
