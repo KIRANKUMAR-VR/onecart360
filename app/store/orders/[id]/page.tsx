@@ -17,6 +17,7 @@ import {
   type OrderLine, type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
+import { ItemThumb } from "@/components/item-thumb"
 import { notifyOrder } from "@/lib/notify"
 
 interface Draft {
@@ -316,7 +317,8 @@ export default function StoreOrderPage() {
                 return (
                   <li key={l.id} className={cn("rounded-xl border border-border/60 bg-card p-3 shadow-sm", d.available === false && "opacity-70")}>
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      <ItemThumb name={l.name} className="h-9 w-9" />
+                      <div className="min-w-0 flex-1">
                         <p className="font-medium">{l.name}</p>
                         <p className="text-xs text-muted-foreground">Wants {formatQuantity(Number(l.quantity))} {l.unit}</p>
                       </div>

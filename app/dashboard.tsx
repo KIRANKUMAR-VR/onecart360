@@ -14,6 +14,7 @@ import { useItems } from "@/contexts/items-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { HomeSwitcher } from "@/components/home-switcher"
 import { HomeAvatar } from "@/components/home-avatar"
+import { ItemThumb } from "@/components/item-thumb"
 import { useHome } from "@/contexts/home-context"
 import { expiryLabel, expiryState, formatQuantity, stepFor } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
@@ -77,6 +78,7 @@ function DashboardItemCard({
         !item.inStock && "bg-low-stock-bg border-yellow-200"
       )}
     >
+      <ItemThumb productId={item.productId} name={item.name} category={item.category} className="-ml-1 mr-1" />
       <button
         className="flex-1 min-w-0 text-left"
         onClick={() => onOpen(item)}

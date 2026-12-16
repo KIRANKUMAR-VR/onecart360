@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Package, Pencil } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
+import { ItemThumb } from "@/components/item-thumb"
 import { AddItemForm } from "@/components/add-item-form"
 import { ImportItems } from "@/components/import-items"
 import { Button } from "@/components/ui/button"
@@ -171,7 +172,8 @@ export default function ItemsPage() {
                   }`}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
+                      <ItemThumb productId={item.productId} name={item.name} category={item.category} />
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{item.name}</p>
                         <div className="flex flex-wrap items-center gap-2 mt-1">
