@@ -13,6 +13,8 @@ export interface Home {
   lng: number | null
   recurringPausedUntil: string | null
   ownerId: string
+  /** Path of the home's photo in the private home-photos bucket. */
+  photoPath: string | null
 }
 
 export interface MyStore {
@@ -97,7 +99,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     const [homesRes, membersRes, adminRes, profileRes, storeRes] = await Promise.all([
       supabase
         .from("homes")
-        .select("id, name, address, pincode, lat, lng, recurring_paused_until, owner_id")
+        .select("id, name, address, pincode, lat, lng, recurring_paused_until, owner_id, photo_path")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
@@ -126,6 +128,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       lng: h.lng == null ? null : Number(h.lng),
       recurringPausedUntil: (h.recurring_paused_until as string | null) ?? null,
       ownerId: h.owner_id as string,
+      photoPath: (h.photo_path as string | null) ?? null,
     }))
     setHomes(list)
     setOrderHomes(
@@ -234,6 +237,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         lng: null,
         recurringPausedUntil: null,
         ownerId: data.owner_id as string,
+        photoPath: null,
       }
       await load(userId)
       selectHome(home.id)

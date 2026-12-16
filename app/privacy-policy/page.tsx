@@ -27,7 +27,7 @@ const sections = [
         <div>
           <h3 className="font-semibold text-foreground mb-2">b. Usage Data</h3>
           <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-            <li>Your home&apos;s name, and its address and pincode if you add them</li>
+            <li>Your home&apos;s name, and its address, pincode and photo if you add them (the photo is visible only to that home&apos;s members)</li>
             <li>Family members you add: their names, and their mobile number or email if you enter them</li>
             <li>Items, stock levels, expiry dates, shopping cart and purchases recorded in the app</li>
             <li>Bill photos you scan: read by an AI service (through Vercel AI Gateway) to list what you bought, then discarded. We keep only the items you save and the bill wording you matched to your items</li>
