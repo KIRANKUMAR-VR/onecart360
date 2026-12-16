@@ -20,7 +20,6 @@ export function HomeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex items-center gap-1 min-w-0 text-left text-lg font-bold text-foreground leading-tight focus:outline-none">
-        {currentHome && <HomeAvatar name={currentHome.name} photoPath={currentHome.photoPath} className="mr-1 h-7 w-7 text-xs" />}
         <span className="truncate">{currentHome?.name ?? "OneCart360"}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>

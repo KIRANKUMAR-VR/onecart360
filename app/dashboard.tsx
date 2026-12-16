@@ -13,6 +13,7 @@ import {
 import { useItems } from "@/contexts/items-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { HomeSwitcher } from "@/components/home-switcher"
+import { HomeAvatar } from "@/components/home-avatar"
 import { useHome } from "@/contexts/home-context"
 import { expiryLabel, expiryState, formatQuantity, stepFor } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
@@ -161,7 +162,7 @@ function SkeletonCard() {
 
 export default function Dashboard() {
   const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading: itemsLoading, error } = useItems()
-  const { homes, userId, accountDeletedAt, myStore, isLoading: homesLoading } = useHome()
+  const { homes, currentHome, userId, accountDeletedAt, myStore, isLoading: homesLoading } = useHome()
   // Show the loading skeleton until both the home and its items are known.
   const isLoading = itemsLoading || homesLoading
   const router = useRouter()
@@ -239,15 +240,19 @@ export default function Dashboard() {
       <header className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border/60">
         <div className="max-w-lg mx-auto px-4 pt-4 pb-3">
           <div className="flex items-center justify-between gap-3">
-            {/* Logo + greeting */}
+            {/* Home photo (or the OneCart360 logo) + greeting */}
             <div className="flex items-center gap-3 min-w-0">
-              <Image
-                src="/logo.png"
-                alt="OneCart360"
-                width={38}
-                height={38}
-                className="h-9 w-9 shrink-0"
-              />
+              {currentHome?.photoPath ? (
+                <HomeAvatar name={currentHome.name} photoPath={currentHome.photoPath} className="h-10 w-10" />
+              ) : (
+                <Image
+                  src="/logo.png"
+                  alt="OneCart360"
+                  width={38}
+                  height={38}
+                  className="h-9 w-9 shrink-0"
+                />
+              )}
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground font-medium leading-none mb-0.5">
                   {getGreeting()} 👋
