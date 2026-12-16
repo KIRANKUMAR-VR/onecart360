@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AdminStores } from "@/components/admin-stores"
 import { AdminSwitches } from "@/components/admin-switches"
 import { AdminStoreLeads } from "@/components/admin-store-leads"
+import { AdminProductImage } from "@/components/admin-product-image"
 import { friendlyError } from "@/lib/offline"
 
 const FREQUENCIES = [
@@ -42,6 +43,7 @@ interface Product {
   default_frequency: string | null
   keywords: string | null
   is_active: boolean
+  image_url: string | null
 }
 
 interface Draft {
@@ -52,7 +54,7 @@ interface Draft {
 }
 
 const PRODUCT_COLUMNS =
-  "id, category_id, name, variant, unit, pack_sizes, default_low, default_target, default_frequency, keywords, is_active"
+  "id, category_id, name, variant, unit, pack_sizes, default_low, default_target, default_frequency, keywords, is_active, image_url"
 
 function numOrNull(v: string): number | null {
   if (!v.trim()) return null
@@ -269,6 +271,13 @@ export default function AdminPage() {
                         Active
                       </label>
                     </div>
+                    <AdminProductImage
+                      productId={p.id}
+                      name={displayName(p.name, p.variant)}
+                      category={categories.find((c) => c.id === p.category_id)?.name ?? ""}
+                      imageUrl={p.image_url}
+                      onChange={(url) => setResults((prev) => prev.map((x) => (x.id === p.id ? { ...x, image_url: url } : x)))}
+                    />
                     <div className="grid grid-cols-3 gap-2 items-end">
                       <div className="flex flex-col gap-1">
                         <Label className="text-xs">Low level</Label>

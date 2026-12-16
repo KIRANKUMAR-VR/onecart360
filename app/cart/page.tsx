@@ -6,6 +6,7 @@ import {
   ArrowLeft, Check, Copy, MessageCircle, Minus, Plus, Repeat, Search, ShoppingCart, Store, TriangleAlert, X,
 } from "lucide-react"
 import { useItems, type CartLine } from "@/contexts/items-context"
+import { ItemThumb } from "@/components/item-thumb"
 import { createClient } from "@/lib/supabase/client"
 import { useHome } from "@/contexts/home-context"
 import { useFeature } from "@/lib/features"
@@ -32,6 +33,7 @@ interface ProductHit {
   item_name: string
   category: string
   unit: string
+  image_url?: string | null
 }
 
 type Pick =
@@ -156,7 +158,10 @@ function AddToCart() {
                 onClick={() => choose({ kind: "item", id: i.id, name: i.name, unit: i.unit }, need, i.unit)}
                 className="flex w-full items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 text-left text-sm last:border-0 hover:bg-accent"
               >
-                <span className="min-w-0 truncate font-medium">{i.name}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <ItemThumb productId={i.productId} name={i.name} category={i.category} className="h-8 w-8" />
+                  <span className="min-w-0 truncate font-medium">{i.name}</span>
+                </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {cartByItem.has(i.id) ? "In cart · " : ""}{formatQuantity(i.quantity)} {i.unit} left
                 </span>
@@ -172,7 +177,10 @@ function AddToCart() {
               onClick={() => choose({ kind: "product", id: p.id, name: p.item_name, unit: p.unit }, 1, p.unit)}
               className="flex w-full items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 text-left text-sm last:border-0 hover:bg-accent"
             >
-              <span className="min-w-0 truncate">{p.item_name}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <ItemThumb productId={p.id} imageUrl={p.image_url} name={p.item_name} category={p.category} className="h-8 w-8" />
+                <span className="min-w-0 truncate">{p.item_name}</span>
+              </span>
               <span className="shrink-0 text-xs text-muted-foreground">{p.category}</span>
             </button>
           ))}
@@ -222,9 +230,10 @@ function CartRow({
   selected: boolean
   onSelect: (checked: boolean) => void
 }) {
-  const { updateCartQuantity, removeFromCart } = useItems()
+  const { updateCartQuantity, removeFromCart, items } = useItems()
   const [busy, setBusy] = useState(false)
   const step = stepFor(line.unit)
+  const atHome = line.itemId ? items.find((i) => i.id === line.itemId) : undefined
   const src = SOURCE[line.source]
 
   const run = async (fn: () => Promise<void>) => {
@@ -244,6 +253,7 @@ function CartRow({
       selected ? "border-primary/50 bg-primary/5" : "border-border/60",
     )}>
       <Checkbox checked={selected} onCheckedChange={(c) => onSelect(c === true)} aria-label={`Select ${line.name}`} className="h-5 w-5" />
+      <ItemThumb productId={line.productId ?? atHome?.productId} name={line.name} category={atHome?.category} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{line.name}</p>
         <div className="mt-1 flex items-center gap-2">
@@ -374,6 +384,7 @@ interface CatalogueProduct {
   name: string
   unit: string
   category: string
+  imageUrl: string | null
 }
 
 // OneCart picks rarely change: load it once per visit.
@@ -385,7 +396,7 @@ function loadCatalogue(): Promise<CatalogueProduct[]> {
       const supabase = createClient()
       const { data, error } = await supabase
         .from("products")
-        .select("id, name, variant, unit, categories(name, sort_order)")
+        .select("id, name, variant, unit, image_url, categories(name, sort_order)")
         .eq("is_active", true)
         .order("name")
       if (error) {
@@ -397,6 +408,7 @@ function loadCatalogue(): Promise<CatalogueProduct[]> {
         name: string
         variant: string | null
         unit: string
+        image_url: string | null
         categories: { name: string; sort_order: number | null } | { name: string; sort_order: number | null }[] | null
       }
       const rows = (data ?? []) as Row[]
@@ -407,11 +419,12 @@ function loadCatalogue(): Promise<CatalogueProduct[]> {
           name: displayName(r.name, r.variant),
           unit: r.unit,
           category: cat?.name ?? "Others",
+          imageUrl: r.image_url,
           order: cat?.sort_order ?? 999,
         }
       })
       withOrder.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-      return withOrder.map((p) => ({ id: p.id, name: p.name, unit: p.unit, category: p.category }))
+      return withOrder.map((p) => ({ id: p.id, name: p.name, unit: p.unit, category: p.category, imageUrl: p.imageUrl }))
     })()
   }
   return catalogueCache
@@ -505,6 +518,7 @@ function QuickAdd() {
               const need = i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit)
               return (
                 <li key={i.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <ItemThumb productId={i.productId} name={i.name} category={i.category} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{i.name}</p>
                     <p className={cn("text-xs", i.inStock ? "text-muted-foreground" : "font-medium text-yellow-700")}>
@@ -553,6 +567,7 @@ function QuickAdd() {
                 : defaultBuy(p.unit)
               return (
                 <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <ItemThumb productId={p.id} imageUrl={p.imageUrl} name={p.name} category={p.category} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{p.name}</p>
                     <p className="text-xs text-muted-foreground">

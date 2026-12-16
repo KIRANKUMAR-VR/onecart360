@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { AlertTriangle, ArrowLeft, CalendarClock, Camera, Loader2, Plus, Search, Trash2, X } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { useItems } from "@/contexts/items-context"
+import { ItemThumb } from "@/components/item-thumb"
 import { createClient } from "@/lib/supabase/client"
 import { UNITS, formatQuantity, stepFor, todayIST } from "@/lib/catalogue"
 import { Button } from "@/components/ui/button"
@@ -20,6 +21,7 @@ interface ProductHit {
   item_name: string
   category: string
   unit: string
+  image_url?: string | null
 }
 
 /** One thing bought. Items at home and OneCart picks keep their own unit. */
@@ -307,7 +309,10 @@ export default function RecordShoppingPage() {
                   }}
                   className="flex w-full items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 text-left text-sm last:border-0 hover:bg-accent"
                 >
-                  <span className="min-w-0 truncate font-medium">{i.name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ItemThumb productId={i.productId} name={i.name} category={i.category} className="h-8 w-8" />
+                    <span className="min-w-0 truncate font-medium">{i.name}</span>
+                  </span>
                   <span className="shrink-0 text-xs text-muted-foreground">{formatQuantity(i.quantity)} {i.unit} left</span>
                 </button>
               ))}
@@ -318,7 +323,10 @@ export default function RecordShoppingPage() {
                   onClick={() => addLine({ kind: "product", id: p.id, name: p.item_name, quantity: p.unit === "g" || p.unit === "ml" ? "500" : "1", unit: p.unit })}
                   className="flex w-full items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 text-left text-sm last:border-0 hover:bg-accent"
                 >
-                  <span className="min-w-0 truncate">{p.item_name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ItemThumb productId={p.id} imageUrl={p.image_url} name={p.item_name} category={p.category} className="h-8 w-8" />
+                    <span className="min-w-0 truncate">{p.item_name}</span>
+                  </span>
                   <span className="shrink-0 text-xs text-muted-foreground">{p.category}</span>
                 </button>
               ))}
@@ -338,6 +346,12 @@ export default function RecordShoppingPage() {
             {lines.map((l) => (
               <li key={l.key} className={cn("rounded-xl border bg-card p-3 shadow-sm", l.unsure ? "border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20" : "border-border/60")}>
                 <div className="flex items-center gap-2">
+                  <ItemThumb
+                    productId={l.kind === "product" ? l.id : l.kind === "item" ? items.find((i) => i.id === l.id)?.productId : undefined}
+                    name={l.name}
+                    category={l.kind === "item" ? items.find((i) => i.id === l.id)?.category : undefined}
+                    className="h-9 w-9"
+                  />
                   <p className="min-w-0 flex-1 truncate text-sm font-semibold">{l.name}</p>
                   {l.kind === "custom" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">New item</span>}
                   <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))} aria-label={`Remove ${l.name}`}>

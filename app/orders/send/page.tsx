@@ -13,6 +13,7 @@ import { formatQuantity } from "@/lib/catalogue"
 import { isNetworkError, messageOf } from "@/lib/orders"
 import { notifyOrder } from "@/lib/notify"
 import { cn } from "@/lib/utils"
+import { ItemThumb } from "@/components/item-thumb"
 
 interface NearStore {
   id: string
@@ -131,8 +132,11 @@ export default function SendToStoresPage() {
               <p className="text-sm font-semibold">{lines.length} item{lines.length === 1 ? "" : "s"} to send</p>
               <ul className="text-sm text-muted-foreground">
                 {lines.slice(0, 8).map((l) => (
-                  <li key={l.id} className="flex justify-between gap-3">
-                    <span className="truncate">{l.name}</span>
+                  <li key={l.id} className="flex items-center justify-between gap-3 py-0.5">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ItemThumb productId={l.productId} name={l.name} className="h-7 w-7 rounded-lg" />
+                      <span className="truncate">{l.name}</span>
+                    </span>
                     <span className="shrink-0">{formatQuantity(l.quantity)} {l.unit}</span>
                   </li>
                 ))}

@@ -14,6 +14,7 @@ import {
   type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
+import { ItemThumb } from "@/components/item-thumb"
 import { notifyOrder } from "@/lib/notify"
 import { AlertsToggle } from "@/components/alerts-toggle"
 import { OrderAfterApproval } from "@/components/order-after-approval"
@@ -231,7 +232,10 @@ export default function OrdersPage() {
                               <ul className="mt-2 divide-y divide-border/60 text-sm">
                                 {sortLines(o.store_order_lines).map((l) => (
                                   <li key={l.id} className="flex items-center justify-between gap-3 py-1.5">
-                                    <span className={cn("min-w-0 truncate", !l.available && "text-muted-foreground line-through")}>{l.name}</span>
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <ItemThumb name={l.name} className="h-7 w-7 rounded-lg" />
+                                      <span className={cn("min-w-0 truncate", !l.available && "text-muted-foreground line-through")}>{l.name}</span>
+                                    </span>
                                     <span className="shrink-0 text-right text-xs">
                                       {l.available ? (
                                         <>

@@ -9,6 +9,7 @@ interface ProductRow {
   unit: string
   default_low: number | null
   default_target: number | null
+  image_url: string | null
   categories: { name: string } | { name: string }[] | null
 }
 
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     const pattern = `%${term}%`
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, variant, unit, default_low, default_target, categories(name)")
+      .select("id, name, variant, unit, default_low, default_target, image_url, categories(name)")
       .eq("is_active", true)
       .or(`name.ilike.${pattern},variant.ilike.${pattern},keywords.ilike.${pattern}`)
       .order("name", { ascending: true })
@@ -53,6 +54,7 @@ export async function GET(request: NextRequest) {
         quantity: p.default_target ?? 1,
         low_level: p.default_low,
         target_level: p.default_target,
+        image_url: p.image_url ?? null,
       }
     })
     return NextResponse.json(results)

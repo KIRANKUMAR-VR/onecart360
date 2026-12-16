@@ -11,6 +11,7 @@ import {
   DELIVERY_STEPS, messageOf, orderTotal, rupees, sortLines, timeAgo, upiLink, type StoreOrder,
 } from "@/lib/orders"
 import { cn } from "@/lib/utils"
+import { ItemThumb } from "@/components/item-thumb"
 
 interface StoreInfo {
   name: string
@@ -137,6 +138,7 @@ export function OrderAfterApproval({
           <p className="text-xs text-muted-foreground">Check what arrived. Set 0 for anything that didn't come.</p>
           {lines.map((l) => (
             <div key={l.id} className="flex items-center gap-2">
+              <ItemThumb name={l.name} className="h-7 w-7 rounded-lg" />
               <span className="min-w-0 flex-1 truncate text-sm">{l.name}</span>
               <Input
                 inputMode="decimal"
