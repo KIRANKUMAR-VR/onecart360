@@ -1,6 +1,6 @@
 'use client'
 
-import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store, Send, Share2 } from 'lucide-react'
+import { Menu, LogOut, User, Users, Home, ShieldCheck, ShoppingCart, History, Plus, Receipt, Settings, Store, Send, Share2, ScanLine } from 'lucide-react'
 import { SHARE_URL, shareApp } from '@/lib/share-app'
 import { useHome } from '@/contexts/home-context'
 import { useState } from 'react'
@@ -70,6 +70,15 @@ export function DashboardMenu() {
           >
             <Plus className="h-5 w-5 text-primary" />
             <span className="font-medium">Add items</span>
+          </Link>
+
+          <Link
+            href="/purchases/new"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-accent transition-colors text-foreground"
+          >
+            <ScanLine className="h-5 w-5 text-primary" />
+            <span className="font-medium">Scan a bill</span>
           </Link>
 
           <Link

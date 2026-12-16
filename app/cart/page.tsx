@@ -720,8 +720,8 @@ export default function CartPage() {
 
         <p className="text-center text-xs text-muted-foreground">
           <Link href="/orders" className="font-semibold text-primary underline-offset-4 hover:underline">Store orders</Link>
-          {" · "}Bought something that wasn&apos;t in the cart?{" "}
-          <Link href="/purchases/new" className="font-semibold text-primary underline-offset-4 hover:underline">Record shopping</Link>
+          {" · "}Back from shopping?{" "}
+          <Link href="/purchases/new" className="font-semibold text-primary underline-offset-4 hover:underline">Scan the bill</Link>
         </p>
       </div>
 
