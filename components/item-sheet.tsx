@@ -32,13 +32,12 @@ function formatDate(d: string): string {
 }
 
 export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onClose: () => void }) {
-  const { cartByItem, recurringByItem, categories, setStatus, updateItem, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
+  const { cartByItem, recurringByItem, setStatus, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
   const rule = item ? recurringByItem.get(item.id) : undefined
   const cartLine = item ? cartByItem.get(item.id) : undefined
 
-  const [name, setName] = useState("")
-  const [category, setCategory] = useState("")
-  const [unitValue, setUnitValue] = useState("pcs")
+  // Name, category and unit are shown but not edited here.
+  const unitValue = normaliseUnit(item?.unit)
   const [buy, setBuy] = useState("")
   const [statusBusy, setStatusBusy] = useState(false)
   const [expiry, setExpiry] = useState("")
@@ -56,9 +55,6 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   // Load the item's values each time a different item is opened.
   useEffect(() => {
     if (!item) return
-    setName(item.name)
-    setCategory(item.category)
-    setUnitValue(normaliseUnit(item.unit))
     setBuy(formatQuantity(item.buyQuantity ?? 1))
     setExpiry(item.expiryDate ?? "")
     setRegular(Boolean(rule))
@@ -101,8 +97,6 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   const handleSave = async () => {
     setError(null)
     const b = parseNum(buy)
-    if (!name.trim()) return setError("Enter the item name.")
-    if (!category.trim()) return setError("Enter a category.")
     if (b === null || Number.isNaN(b) || b <= 0) return setError("Enter how much you buy (more than 0).")
 
     let recurring: RecurringInput | null = null
@@ -125,9 +119,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       setSaving(true)
       const settingsChanged = b !== (item.buyQuantity ?? null) || (expiry || null) !== (item.expiryDate ?? null)
       if (settingsChanged) await saveItemSettings(item.id, { buyQuantity: b, expiryDate: expiry || null })
-      const detailsChanged =
-        name.trim() !== item.name || category.trim() !== item.category || unitValue !== normaliseUnit(item.unit)
-      if (detailsChanged) await updateItem(item.id, name.trim(), item.quantity, unitValue, category.trim())
+
       const ruleChanged =
         Boolean(rule) !== regular ||
         (recurring !== null &&
@@ -178,34 +170,12 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
         <div className="mx-auto w-full max-w-lg px-4">
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="pr-8">{item.name}</SheetTitle>
-            <SheetDescription>What is at home, how much you buy, and when.</SheetDescription>
+            <SheetDescription>
+              {item.category} · {UNITS.find((u) => u.value === unitValue)?.label ?? unitValue}
+            </SheetDescription>
           </SheetHeader>
 
           <div className="flex flex-col gap-5 pb-4">
-            {/* Details */}
-            <section className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
-                <Label htmlFor="item-name" className="text-xs">Name</Label>
-                <Input id="item-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="mt-1 h-10" />
-              </div>
-              <div>
-                <Label htmlFor="item-category" className="text-xs">Category</Label>
-                <Input id="item-category" list="item-category-list" value={category} maxLength={40} onChange={(e) => setCategory(e.target.value)} className="mt-1 h-10" />
-                <datalist id="item-category-list">
-                  {categories.map((c) => <option key={c} value={c} />)}
-                </datalist>
-              </div>
-              <div>
-                <Label className="text-xs">Unit</Label>
-                <Select value={unitValue} onValueChange={setUnitValue}>
-                  <SelectTrigger className="mt-1 h-10 w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {UNITS.map((u) => <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </section>
-
             {/* What is at home */}
             <section>
               <p className="text-sm font-semibold">At home</p>
