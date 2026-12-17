@@ -72,6 +72,7 @@ export function clearOfflineData() {
 
 // ── Queue of changes made offline ──────────────────────────────────────────
 export type QueuedOp =
+  | { kind: "status"; itemId: string; status: "have" | "low" | "out" }
   | { kind: "adjust"; itemId: string; delta: number }
   | { kind: "set"; itemId: string; quantity: number }
   | { kind: "cartQty"; lineId: string; itemId: string | null; quantity: number }
