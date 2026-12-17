@@ -5,7 +5,7 @@ import Link from "next/link"
 import {
   ArrowLeft, Check, Copy, MessageCircle, Minus, Plus, Repeat, Search, ShoppingCart, Store, TriangleAlert, X,
 } from "lucide-react"
-import { useItems, type CartLine } from "@/contexts/items-context"
+import { statusOf, useItems, type CartLine } from "@/contexts/items-context"
 import { ItemThumb } from "@/components/item-thumb"
 import { ViewToggle } from "@/components/view-toggle"
 import { useViewMode } from "@/lib/view-mode"
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
 
 const SOURCE: Record<CartLine["source"], { label: string; className: string; icon: typeof Repeat }> = {
-  low_stock: { label: "Running low", className: "bg-yellow-50 text-yellow-800 border-yellow-200", icon: TriangleAlert },
+  low_stock: { label: "Low", className: "bg-amber-50 text-amber-800 border-amber-200", icon: TriangleAlert },
   recurring: { label: "Regular", className: "bg-sky-50 text-sky-700 border-sky-200", icon: Repeat },
   manual: { label: "Added", className: "bg-muted text-muted-foreground border-border", icon: Plus },
 }
@@ -236,7 +236,16 @@ function CartRow({
   const [busy, setBusy] = useState(false)
   const step = stepFor(line.unit)
   const atHome = line.itemId ? items.find((i) => i.id === line.itemId) : undefined
-  const src = SOURCE[line.source]
+  const status = atHome ? statusOf(atHome) : null
+  // Lines put in by Low or Over show which one; anything else shows where it came from.
+  const src =
+    status === "out"
+      ? { label: "Over", className: "bg-red-50 text-red-700 border-red-200", icon: TriangleAlert }
+      : status === "low"
+        ? SOURCE.low_stock
+        : line.source === "low_stock"
+          ? SOURCE.manual
+          : SOURCE[line.source]
 
   const run = async (fn: () => Promise<void>) => {
     try {
@@ -621,6 +630,17 @@ export default function CartPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [buyOpen, setBuyOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [filter, setFilter] = useState<"all" | "low" | "out">("all")
+  const { items } = useItems()
+  const statusById = useMemo(() => new Map(items.map((i) => [i.id, statusOf(i)])), [items])
+  const lineStatus = (l: CartLine) => (l.itemId ? statusById.get(l.itemId) : undefined)
+  const lowCount = cart.filter((l) => lineStatus(l) === "low").length
+  const overCount = cart.filter((l) => lineStatus(l) === "out").length
+  const shown = filter === "all" ? cart : cart.filter((l) => lineStatus(l) === filter)
+  // Back to All when the chosen filter has nothing left.
+  useEffect(() => {
+    if (filter !== "all" && shown.length === 0) setFilter("all")
+  }, [filter, shown.length])
 
   // Drop selections for lines that are no longer in the cart.
   useEffect(() => {
@@ -632,7 +652,7 @@ export default function CartPage() {
   }, [cart])
 
   const selectedLines = cart.filter((l) => selected.has(l.id))
-  const allSelected = cart.length > 0 && selected.size === cart.length
+  const allSelected = shown.length > 0 && shown.every((l) => selected.has(l.id))
 
   const listText = useMemo(() => {
     const lines = cart.map((l) => `• ${l.name} — ${formatQuantity(l.quantity)} ${l.unit}`)
@@ -711,17 +731,51 @@ export default function CartPage() {
           </div>
         ) : (
           <>
+            {(lowCount > 0 || overCount > 0) && (
+              <div role="group" aria-label="Show items" className="flex gap-2">
+                {([
+                  { value: "all", label: `All (${cart.length})`, on: "bg-primary text-primary-foreground border-primary" },
+                  { value: "low", label: `Low (${lowCount})`, on: "bg-amber-100 text-amber-800 border-amber-300" },
+                  { value: "out", label: `Over (${overCount})`, on: "bg-red-100 text-red-700 border-red-300" },
+                ] as const).map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    aria-pressed={filter === f.value}
+                    disabled={f.value === "low" ? lowCount === 0 : f.value === "out" ? overCount === 0 : false}
+                    onClick={() => setFilter(f.value)}
+                    className={cn(
+                      "h-9 rounded-full border px-4 text-xs font-semibold transition-colors disabled:opacity-40",
+                      filter === f.value ? f.on : "border-border bg-card text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold">{cart.length} item{cart.length === 1 ? "" : "s"} to buy</p>
+              <p className="text-sm font-semibold">
+                {shown.length} item{shown.length === 1 ? "" : "s"} to buy{filter === "low" ? " · Low" : filter === "out" ? " · Over" : ""}
+              </p>
               <button
                 className="text-sm font-medium text-primary"
-                onClick={() => setSelected(allSelected ? new Set() : new Set(cart.map((l) => l.id)))}
+                onClick={() =>
+                  setSelected((prev) => {
+                    const next = new Set(prev)
+                    for (const l of shown) {
+                      if (allSelected) next.delete(l.id)
+                      else next.add(l.id)
+                    }
+                    return next
+                  })
+                }
               >
                 {allSelected ? "Clear selection" : "Select all"}
               </button>
             </div>
             <div className="flex flex-col gap-2">
-              {cart.map((line) => (
+              {shown.map((line) => (
                 <CartRow key={line.id} line={line} selected={selected.has(line.id)} onSelect={(on) => toggle(line.id, on)} />
               ))}
             </div>
