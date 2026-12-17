@@ -851,15 +851,24 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     })
   }
 
+  // Taking a Low or Over item out of the cart means it isn't needed: it goes
+  // back to Have, so it also leaves "Needs buying" on the home screen.
   const removeFromCart = async (lineId: string) => {
-    const op: QueuedOp = { kind: "cartRemove", lineId, itemId: lineItem(lineId) }
-    if (isTempId(lineId)) return queueOffline(op)
-    return runOrQueue(op, async () => {
-      const supabase = createClient()
-      const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: lineId })
-      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to remove from cart"))
-      setCartRows((prev) => prev.filter((r) => r.id !== lineId))
-    })
+    const itemId = lineItem(lineId)
+    const item = itemId ? items.find((i) => i.id === itemId) : undefined
+    const backToHave = item !== undefined && statusOf(item) !== "have"
+    const op: QueuedOp = { kind: "cartRemove", lineId, itemId }
+    if (isTempId(lineId)) {
+      queueOffline(op)
+    } else {
+      await runOrQueue(op, async () => {
+        const supabase = createClient()
+        const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: lineId })
+        if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to remove from cart"))
+        setCartRows((prev) => prev.filter((r) => r.id !== lineId))
+      })
+    }
+    if (backToHave && itemId) await setStatus(itemId, "have")
   }
 
   const buyCartItems = async (lines: { cartItemId: string; quantity: number }[], total: number | null) => {
