@@ -291,7 +291,7 @@ function CartRow({
           variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
           disabled={busy}
           onClick={() => run(() => removeFromCart(line.id))}
-          aria-label={`Remove ${line.name} from cart`}
+          aria-label={status && status !== "have" ? `Remove ${line.name} from cart and mark it Have` : `Remove ${line.name} from cart`}
         ><X className="h-4 w-4" /></Button>
       </div>
     </div>
@@ -780,7 +780,7 @@ export default function CartPage() {
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Tick what you have bought, then tap “Mark bought”. Anyone in the home can do this.
+              Tick what you have bought, then tap “Mark bought”. Tap × if you don't need an item: a Low or Over item goes back to Have. Anyone in the home can do this.
             </p>
             {canPlaceOrders && (
               <Link
