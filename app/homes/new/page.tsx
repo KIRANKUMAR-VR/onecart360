@@ -114,7 +114,9 @@ export default function NewHomePage() {
           name: p.name,
           productId: p.id,
           unit: p.unit,
-          quantity: Number(picked[p.id].quantity) || 0,
+          quantity: 0,
+          // How much they buy; left empty, the pick's usual amount is used.
+          buyQuantity: Number(picked[p.id].quantity) > 0 ? Number(picked[p.id].quantity) : null,
         }))
       await addItems(list)
       router.push("/")
@@ -139,7 +141,7 @@ export default function NewHomePage() {
               {step === "details" ? (homes.length ? "Create another home" : "Create your home") : "What does your home keep?"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {step === "details" ? "Step 1 of 2: home details" : "Step 2 of 2: tick items and enter what you have now"}
+              {step === "details" ? "Step 1 of 2: home details" : "Step 2 of 2: tick what you use, and how much you buy"}
             </p>
           </div>
         </div>
@@ -213,9 +215,9 @@ export default function NewHomePage() {
                                 {on && (
                                   <div className="flex items-center gap-1">
                                     <Input
-                                      aria-label={`Quantity of ${displayName(p.name, p.variant)} you have now`}
+                                      aria-label={`How much ${displayName(p.name, p.variant)} you buy`}
                                       inputMode="decimal"
-                                      placeholder="0"
+                                      placeholder="Buy"
                                       value={picked[p.id].quantity}
                                       onChange={(e) => setPicked((prev) => ({ ...prev, [p.id]: { quantity: e.target.value } }))}
                                       className="h-8 w-20 text-right"

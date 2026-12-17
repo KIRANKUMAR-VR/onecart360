@@ -91,10 +91,11 @@ interface ItemsContextType {
     unit: string,
     category: string,
     productId?: string,
-    levels?: { lowLevel: number | null; targetLevel: number | null },
+    levels?: { lowLevel?: number | null; targetLevel?: number | null; buyQuantity?: number | null },
   ) => Promise<void>
   addItems: (items: NewItem[]) => Promise<void>
-  updateItem: (id: string, name: string, quantity: number, unit: string, category: string) => Promise<void>
+  /** Rename, recategorise or change the unit of the family's own item; `buyQuantity` is the "When you buy" amount. */
+  updateItem: (id: string, name: string, buyQuantity: number, unit: string, category: string) => Promise<void>
   increaseQuantity: (id: string) => Promise<void>
   decreaseQuantity: (id: string) => Promise<void>
   deleteItem: (id: string) => Promise<void>
@@ -704,7 +705,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     unit: string,
     category: string,
     productId?: string,
-    levels?: { lowLevel: number | null; targetLevel: number | null },
+    levels?: { lowLevel?: number | null; targetLevel?: number | null; buyQuantity?: number | null },
   ) => {
     needsConnection()
     const hid = requireHome()
@@ -729,7 +730,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     await fetchAll()
   }
 
-  const updateItem = async (id: string, name: string, quantity: number, unit: string, category: string) => {
+  const updateItem = async (id: string, name: string, buyQuantity: number, unit: string, category: string) => {
     needsConnection()
     const current = items.find((i) => i.id === id)
     if (!current) throw new Error("Item not found")
@@ -743,12 +744,9 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       changes.variant = null
     }
     if (category !== current.category) changes.category_id = await resolveCategory(category)
+    if (buyQuantity > 0 && buyQuantity !== current.buyQuantity) changes.buy_quantity = buyQuantity
     const { error } = await supabase.from("inventory_items").update(changes).eq("id", id)
     if (error) throw new Error(messageOf(error, "Failed to update item"))
-    if (quantity !== current.quantity) {
-      const { error: qErr } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: quantity })
-      if (qErr) throw new Error(messageOf(qErr, "Failed to update quantity"))
-    }
     await fetchAll()
   }
 

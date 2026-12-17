@@ -41,7 +41,7 @@ export default function ItemsPage() {
     unit: string,
     category: string,
     productId?: string,
-    levels?: { lowLevel: number | null; targetLevel: number | null },
+    levels?: { lowLevel?: number | null; targetLevel?: number | null; buyQuantity?: number | null },
   ) => {
     try {
       setApiError(null)
@@ -140,7 +140,11 @@ export default function ItemsPage() {
                   />
                 </TabsContent>
                 <TabsContent value="import">
-                  <ImportItems onImport={addItems} />
+                  <ImportItems
+                    onImport={(list) =>
+                      addItems(list.map((i) => ({ ...i, buyQuantity: i.quantity > 0 ? i.quantity : null })))
+                    }
+                  />
                 </TabsContent>
               </Tabs>
             )}

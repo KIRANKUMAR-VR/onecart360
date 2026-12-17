@@ -128,7 +128,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       if (settingsChanged) await saveItemSettings(item.id, { buyQuantity: b, expiryDate: expiry || null })
       const detailsChanged =
         !fromOneCart && (name.trim() !== item.name || category.trim() !== item.category || unitValue !== normaliseUnit(item.unit))
-      if (detailsChanged) await updateItem(item.id, name.trim(), item.quantity, unitValue, category.trim())
+      if (detailsChanged) await updateItem(item.id, name.trim(), b, unitValue, category.trim())
       const ruleChanged =
         Boolean(rule) !== regular ||
         (recurring !== null &&
