@@ -733,6 +733,8 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     needsConnection()
     const current = items.find((i) => i.id === id)
     if (!current) throw new Error("Item not found")
+    // OneCart picks keep their name, category and unit.
+    if (current.productId) throw new Error("Items from OneCart picks can't be renamed or changed.")
     const supabase = createClient()
     const changes: Record<string, unknown> = { unit: normaliseUnit(unit), updated_by: userId }
     if (name.trim() !== current.name) {
