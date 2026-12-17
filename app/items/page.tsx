@@ -21,7 +21,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { formatQuantity } from "@/lib/catalogue"
+import { statusLabel } from "@/lib/catalogue"
+import { statusOf } from "@/contexts/items-context"
 import { friendlyError } from "@/lib/offline"
 
 export default function ItemsPage() {
@@ -181,13 +182,13 @@ export default function ItemsPage() {
                     <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
                     {!item.inStock && (
                       <span className="absolute left-1.5 top-1.5 rounded-full border border-yellow-200 bg-yellow-100 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-800">
-                        {item.quantity <= 0 ? "Finished" : "Low"}
+                        {statusLabel(statusOf(item))}
                       </span>
                     )}
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-tight">{item.name}</p>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {formatQuantity(item.quantity)} {item.unit} · {item.category}
+                    {item.category}
                   </p>
                   <div className="mt-auto flex items-center gap-1 pt-2">
                     <Button variant="outline" size="sm" className="h-8 flex-1 px-2" onClick={() => handleEdit(item)}>
@@ -225,12 +226,9 @@ export default function ItemsPage() {
                           <Badge variant="outline" className="text-xs">
                             {item.category}
                           </Badge>
-                          <Badge variant="secondary">
-                            {formatQuantity(item.quantity)} {item.unit}
-                          </Badge>
                           {!item.inStock && (
                             <Badge variant="outline" className="text-xs border-yellow-300 bg-yellow-50 text-yellow-800">
-                              {item.quantity <= 0 ? "Finished" : "Running low"}
+                              {statusLabel(statusOf(item))}
                             </Badge>
                           )}
                         </div>

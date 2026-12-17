@@ -17,8 +17,12 @@ export interface PantryItemData {
   category: string
   quantity: number
   unit: string
-  /** False when the quantity is 0 or at/below the low level */
+  /** False when the item is Low or Over */
   inStock: boolean
+  /** Have, Low or Over (missing only in offline copies saved by older versions) */
+  status?: "have" | "low" | "out"
+  /** How much goes into the cart when it is Low or Over ("When you buy") */
+  buyQuantity?: number | null
   baseName?: string
   variant?: string | null
   productId?: string | null

@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useItems, type RecurringInput } from "@/contexts/items-context"
-import { FREQUENCIES, UNITS, expiryLabel, expiryState, formatQuantity, normaliseUnit, stepFor, todayIST } from "@/lib/catalogue"
+import { useItems, statusOf, type RecurringInput } from "@/contexts/items-context"
+import { StatusPicker } from "@/components/status-picker"
+import { FREQUENCIES, UNITS, expiryLabel, expiryState, formatQuantity, normaliseUnit, stepFor, todayIST, type StockStatus } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
 import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
@@ -31,16 +32,15 @@ function formatDate(d: string): string {
 }
 
 export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onClose: () => void }) {
-  const { cartByItem, recurringByItem, categories, setQuantity, updateItem, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
+  const { cartByItem, recurringByItem, categories, setStatus, updateItem, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
   const rule = item ? recurringByItem.get(item.id) : undefined
   const cartLine = item ? cartByItem.get(item.id) : undefined
 
   const [name, setName] = useState("")
   const [category, setCategory] = useState("")
   const [unitValue, setUnitValue] = useState("pcs")
-  const [qty, setQty] = useState("")
-  const [low, setLow] = useState("")
-  const [target, setTarget] = useState("")
+  const [buy, setBuy] = useState("")
+  const [statusBusy, setStatusBusy] = useState(false)
   const [expiry, setExpiry] = useState("")
   const [regular, setRegular] = useState(false)
   const [frequency, setFrequency] = useState<RecurringInput["frequency"]>("daily")
@@ -59,9 +59,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
     setName(item.name)
     setCategory(item.category)
     setUnitValue(normaliseUnit(item.unit))
-    setQty(formatQuantity(item.quantity))
-    setLow(item.lowLevel != null ? formatQuantity(item.lowLevel) : "")
-    setTarget(item.targetLevel != null ? formatQuantity(item.targetLevel) : "")
+    setBuy(formatQuantity(item.buyQuantity ?? 1))
     setExpiry(item.expiryDate ?? "")
     setRegular(Boolean(rule))
     setFrequency(rule?.frequency ?? "daily")
@@ -79,22 +77,33 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   const exp = expiryState(expiry || null, item.stockedAt)
   const expText = expiryLabel(exp.state, exp.daysLeft)
 
+  const status = statusOf(item)
   const bump = (dir: 1 | -1) => {
-    const current = parseNum(qty)
+    const current = parseNum(buy)
     const base = current === null || Number.isNaN(current) ? 0 : current
-    setQty(formatQuantity(Math.max(0, round(base + dir * step))))
+    setBuy(formatQuantity(Math.max(step, round(base + dir * step))))
+  }
+  const packs = [step, step * 2, step * 4].map((n) => round(n))
+
+  // Have · Low · Over take effect straight away, as on the home screen.
+  const changeStatus = async (next: StockStatus) => {
+    setError(null)
+    try {
+      setStatusBusy(true)
+      await setStatus(item.id, next)
+    } catch (err) {
+      setError(friendlyError(err, "Could not update the item."))
+    } finally {
+      setStatusBusy(false)
+    }
   }
 
   const handleSave = async () => {
     setError(null)
-    const q = parseNum(qty)
-    const l = parseNum(low)
-    const t = parseNum(target)
+    const b = parseNum(buy)
     if (!name.trim()) return setError("Enter the item name.")
     if (!category.trim()) return setError("Enter a category.")
-    if (q === null || Number.isNaN(q)) return setError("Enter how much you have now (0 or more).")
-    if (Number.isNaN(l) || Number.isNaN(t)) return setError("Levels must be numbers (0 or more).")
-    if (l !== null && t !== null && t < l) return setError("Full stock should be at least the low level.")
+    if (b === null || Number.isNaN(b) || b <= 0) return setError("Enter how much you buy (more than 0).")
 
     let recurring: RecurringInput | null = null
     if (regular) {
@@ -114,14 +123,11 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
 
     try {
       setSaving(true)
-      // Levels first, so the cart is worked out against the new levels.
-      const settingsChanged =
-        l !== (item.lowLevel ?? null) || t !== (item.targetLevel ?? null) || (expiry || null) !== (item.expiryDate ?? null)
-      if (settingsChanged) await saveItemSettings(item.id, { lowLevel: l, targetLevel: t, expiryDate: expiry || null })
+      const settingsChanged = b !== (item.buyQuantity ?? null) || (expiry || null) !== (item.expiryDate ?? null)
+      if (settingsChanged) await saveItemSettings(item.id, { buyQuantity: b, expiryDate: expiry || null })
       const detailsChanged =
         name.trim() !== item.name || category.trim() !== item.category || unitValue !== normaliseUnit(item.unit)
-      if (detailsChanged) await updateItem(item.id, name.trim(), q, unitValue, category.trim())
-      else if (q !== item.quantity) await setQuantity(item.id, q)
+      if (detailsChanged) await updateItem(item.id, name.trim(), item.quantity, unitValue, category.trim())
       const ruleChanged =
         Boolean(rule) !== regular ||
         (recurring !== null &&
@@ -141,8 +147,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
 
   const handleAddToCart = async () => {
     setError(null)
-    const t = item.targetLevel
-    const need = t != null && t > item.quantity ? round(t - item.quantity) : step
+    const need = item.buyQuantity ?? step
     try {
       setBusy(true)
       await addToCart({ itemId: item.id, quantity: need })
@@ -173,7 +178,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
         <div className="mx-auto w-full max-w-lg px-4">
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="pr-8">{item.name}</SheetTitle>
-            <SheetDescription>Update the item, its stock levels and how it is bought.</SheetDescription>
+            <SheetDescription>What is at home, how much you buy, and when.</SheetDescription>
           </SheetHeader>
 
           <div className="flex flex-col gap-5 pb-4">
@@ -201,44 +206,42 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
               </div>
             </section>
 
-            {/* Quantity */}
+            {/* What is at home */}
             <section>
-              <Label htmlFor="item-qty" className="text-sm font-semibold">How much is at home</Label>
-              <div className="mt-2 flex items-center gap-2">
-                <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={() => bump(-1)} aria-label={`Less by ${step} ${unit}`}>
-                  <Minus className="h-4 w-4" />
-                </Button>
-                <Input id="item-qty" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} className="h-11 text-center text-base font-semibold" />
-                <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={() => bump(1)} aria-label={`More by ${step} ${unit}`}>
-                  <Plus className="h-4 w-4" />
-                </Button>
-                <span className="w-12 shrink-0 text-sm text-muted-foreground">{unit}</span>
-              </div>
-              <div className="mt-2 flex gap-2">
-                <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setQty("0")}>Finished</Button>
-                {item.targetLevel != null && (
-                  <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setQty(formatQuantity(item.targetLevel!))}>
-                    Full ({formatQuantity(item.targetLevel)} {unit})
-                  </Button>
-                )}
-              </div>
+              <p className="text-sm font-semibold">At home</p>
+              <StatusPicker value={status} onChange={changeStatus} itemName={item.name} size="lg" disabled={statusBusy} className="mt-2" />
             </section>
 
-            {/* Levels */}
+            {/* When you buy */}
             <section className="rounded-xl border border-border/70 p-3">
-              <p className="text-sm font-semibold">Stock levels</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                When stock falls to the low level, enough to get back to full stock goes into the cart.
-              </p>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="item-low" className="text-xs">Running low at ({unit})</Label>
-                  <Input id="item-low" inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} placeholder="Not set" className="mt-1 h-10" />
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Label htmlFor="item-buy" className="text-sm font-semibold">When you buy</Label>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Goes into the cart at this amount when it is Low or Over.</p>
                 </div>
-                <div>
-                  <Label htmlFor="item-target" className="text-xs">Full stock ({unit})</Label>
-                  <Input id="item-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Not set" className="mt-1 h-10" />
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button type="button" variant="outline" size="icon" className="h-10 w-10" onClick={() => bump(-1)} aria-label={`Buy ${step} ${unit} less`}>
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <Input id="item-buy" inputMode="decimal" value={buy} onChange={(e) => setBuy(e.target.value)} className="h-10 w-16 text-center font-semibold" />
+                  <Button type="button" variant="outline" size="icon" className="h-10 w-10" onClick={() => bump(1)} aria-label={`Buy ${step} ${unit} more`}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
                 </div>
+              </div>
+              <div className="mt-2 flex gap-2">
+                {packs.map((n) => (
+                  <Button
+                    key={n}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={cn("h-8 flex-1 text-xs", parseNum(buy) === n && "border-primary bg-primary/10 text-primary")}
+                    onClick={() => setBuy(formatQuantity(n))}
+                  >
+                    {formatQuantity(n)} {unit}
+                  </Button>
+                ))}
               </div>
             </section>
 

@@ -104,3 +104,17 @@ export function todayIST(offsetDays = 0): string {
   const d = new Date(Date.now() + 5.5 * 3_600_000 + offsetDays * 86_400_000)
   return d.toISOString().slice(0, 10)
 }
+
+// ── Stock status ───────────────────────────────────────────────────────────
+/** What is at home: enough, running low, or none left. */
+export type StockStatus = "have" | "low" | "out"
+
+export const STOCK_STATUSES: readonly { value: StockStatus; label: string; hint: string }[] = [
+  { value: "have", label: "Have", hint: "Enough for now" },
+  { value: "low", label: "Low", hint: "Buy soon" },
+  { value: "out", label: "Over", hint: "None left" },
+]
+
+export function statusLabel(status: StockStatus): string {
+  return STOCK_STATUSES.find((s) => s.value === status)?.label ?? "Have"
+}

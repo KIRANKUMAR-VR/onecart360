@@ -7,7 +7,7 @@ import {
   type QueuedEntry, type QueuedOp,
 } from "@/lib/offline"
 import { useHome } from "@/contexts/home-context"
-import { displayName, normaliseUnit } from "@/lib/catalogue"
+import { displayName, normaliseUnit, type StockStatus } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
 
 export interface NewItem {
@@ -19,6 +19,8 @@ export interface NewItem {
   /** Levels typed by the person; when absent, OneCart picks' defaults are used. */
   lowLevel?: number | null
   targetLevel?: number | null
+  /** "When you buy" amount; when absent, the OneCart pick's usual amount. */
+  buyQuantity?: number | null
 }
 
 export interface CartLine {
@@ -45,9 +47,11 @@ export interface RecurringRule {
 }
 
 export interface ItemSettings {
-  lowLevel: number | null
-  targetLevel: number | null
+  lowLevel?: number | null
+  targetLevel?: number | null
   expiryDate: string | null
+  /** "When you buy" amount */
+  buyQuantity?: number | null
 }
 
 export interface RecurringInput {
@@ -63,6 +67,8 @@ interface ItemsContextType {
   cart: CartLine[]
   cartByItem: Map<string, CartLine>
   recurringByItem: Map<string, RecurringRule>
+  /** Have, Low or Over. Low or Over puts the item in the cart; Have takes it out. */
+  setStatus: (id: string, status: StockStatus) => Promise<void>
   adjustQuantity: (id: string, delta: number) => Promise<void>
   setQuantity: (id: string, quantity: number) => Promise<void>
   saveItemSettings: (id: string, settings: ItemSettings) => Promise<void>
@@ -117,6 +123,8 @@ interface ItemRow {
   target_level: number | string | null
   expiry_date: string | null
   stocked_at: string | null
+  stock_status: StockStatus | null
+  buy_quantity: number | string | null
 }
 
 interface CartRow {
@@ -152,6 +160,14 @@ interface ProductRow {
 }
 
 const ItemsContext = createContext<ItemsContextType | undefined>(undefined)
+
+/** A OneCart pick's usual "When you buy" amount: the gap between its low and full levels. */
+function usualBuy(product: ProductRow | null): number | null {
+  if (!product) return null
+  const low = num(product.default_low) ?? 0
+  const target = num(product.default_target)
+  return target !== null && target > low ? Number((target - low).toFixed(3)) : null
+}
 const UNCATEGORISED = "Uncategorized"
 
 function num(v: number | string | null): number | null {
@@ -160,16 +176,27 @@ function num(v: number | string | null): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-/** The same item with a new quantity (and its running-low state worked out again). */
+/** An item's status, for offline copies saved before statuses existed too. */
+export function statusOf(item: PantryItemData): StockStatus {
+  return item.status ?? (item.inStock ? "have" : "out")
+}
+
+/** The same item with a new quantity (sent by older screens); its status follows. */
 function withQuantity(item: PantryItemData, quantity: number): PantryItemData {
   const q = Math.max(0, Number(quantity.toFixed(3)))
-  const isLow = q <= 0 || (item.lowLevel != null && q <= item.lowLevel)
-  return { ...item, quantity: q, inStock: !isLow }
+  const status: StockStatus = q <= 0 ? "out" : item.lowLevel != null && q <= item.lowLevel ? "low" : "have"
+  return { ...item, quantity: q, status, inStock: status === "have" }
+}
+
+function withStatus(item: PantryItemData, status: StockStatus): PantryItemData {
+  return { ...item, status, inStock: status === "have" }
 }
 
 /** Show a queued change on the stock list (the server repeats it when it is sent). */
 function applyItems(op: QueuedOp, items: PantryItemData[]): PantryItemData[] {
   switch (op.kind) {
+    case "status":
+      return items.map((i) => (i.id === op.itemId ? withStatus(i, op.status) : i))
     case "adjust":
       return items.map((i) => (i.id === op.itemId ? withQuantity(i, i.quantity + op.delta) : i))
     case "set":
@@ -179,7 +206,8 @@ function applyItems(op: QueuedOp, items: PantryItemData[]): PantryItemData[] {
         const bought = op.lines
           .filter((l) => l.itemId === i.id && l.unit === i.unit)
           .reduce((sum, l) => sum + l.quantity, 0)
-        return bought > 0 ? withQuantity(i, i.quantity + bought) : i
+        // Bought means Have, whatever the amount.
+        return op.lines.some((l) => l.itemId === i.id) ? withStatus({ ...i, quantity: i.quantity + bought }, "have") : i
       })
     default:
       return items
@@ -190,6 +218,29 @@ function applyItems(op: QueuedOp, items: PantryItemData[]): PantryItemData[] {
 function applyCart(op: QueuedOp, cart: CartRow[], items: PantryItemData[]): CartRow[] {
   const same = (r: CartRow, lineId: string, itemId: string | null) => r.id === lineId || (itemId !== null && r.item_id === itemId)
   switch (op.kind) {
+    case "status": {
+      const line = cart.find((r) => r.item_id === op.itemId)
+      if (op.status === "have") {
+        return line && line.source === "low_stock" && !line.edited_by_hand ? cart.filter((r) => r !== line) : cart
+      }
+      if (line) return cart
+      const item = items.find((i) => i.id === op.itemId)
+      if (!item) return cart
+      return [
+        ...cart,
+        {
+          id: tempId(),
+          item_id: item.id,
+          product_id: item.productId ?? null,
+          name: item.name,
+          quantity: item.buyQuantity ?? 1,
+          unit: item.unit,
+          source: "low_stock",
+          edited_by_hand: false,
+          created_at: new Date().toISOString(),
+        },
+      ]
+    }
     case "cartQty":
       return cart.map((r) => (same(r, op.lineId, op.itemId) ? { ...r, quantity: op.quantity, edited_by_hand: true } : r))
     case "cartRemove":
@@ -264,6 +315,10 @@ async function sendOp(supabase: Supa, entry: QueuedEntry): Promise<void> {
     if (error) throw error
   }
   switch (op.kind) {
+    case "status": {
+      const { error } = await supabase.rpc("set_item_status", { p_item_id: op.itemId, p_status: op.status })
+      return check(error)
+    }
     case "adjust": {
       const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: op.itemId, p_delta: op.delta })
       return check(error)
@@ -295,7 +350,8 @@ async function sendOp(supabase: Supa, entry: QueuedEntry): Promise<void> {
         if (id) {
           found.push({ cart_item_id: id, quantity: l.quantity })
         } else if (l.itemId) {
-          const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: l.itemId, p_delta: l.quantity })
+          // Its cart line is gone, but it was still bought: back to Have.
+          const { error } = await supabase.rpc("set_item_status", { p_item_id: l.itemId, p_status: "have" })
           check(error)
         }
       }
@@ -317,7 +373,8 @@ interface SavedHome {
 function toItem(row: ItemRow, categoryNames: Map<string, string>): PantryItemData {
   const quantity = num(row.quantity) ?? 0
   const lowLevel = num(row.low_level)
-  const isLow = quantity <= 0 || (lowLevel !== null && quantity <= lowLevel)
+  const status: StockStatus =
+    row.stock_status ?? (quantity <= 0 ? "out" : lowLevel !== null && quantity <= lowLevel ? "low" : "have")
   return {
     id: row.id,
     name: displayName(row.name, row.variant),
@@ -327,7 +384,9 @@ function toItem(row: ItemRow, categoryNames: Map<string, string>): PantryItemDat
     category: (row.category_id && categoryNames.get(row.category_id)) || UNCATEGORISED,
     quantity,
     unit: row.unit,
-    inStock: !isLow,
+    inStock: status === "have",
+    status,
+    buyQuantity: num(row.buy_quantity),
     lowLevel,
     targetLevel: num(row.target_level),
     expiryDate: row.expiry_date,
@@ -335,7 +394,8 @@ function toItem(row: ItemRow, categoryNames: Map<string, string>): PantryItemDat
   }
 }
 
-const ITEM_COLUMNS = "id, name, variant, product_id, category_id, quantity, unit, low_level, target_level, expiry_date, stocked_at"
+const ITEM_COLUMNS =
+  "id, name, variant, product_id, category_id, quantity, unit, low_level, target_level, expiry_date, stocked_at, stock_status, buy_quantity"
 const CART_COLUMNS = "id, item_id, product_id, name, quantity, unit, source, edited_by_hand, created_at"
 const RECURRING_COLUMNS = "id, item_id, frequency, every_n_days, quantity, next_run, paused_until"
 
@@ -632,6 +692,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       unit: normaliseUnit(product ? product.unit : input.unit),
       low_level: input.lowLevel !== undefined ? input.lowLevel : product ? num(product.default_low) : null,
       target_level: input.targetLevel !== undefined ? input.targetLevel : product ? num(product.default_target) : null,
+      buy_quantity: input.buyQuantity ?? usualBuy(product),
       created_by: userId,
       updated_by: userId,
     }
@@ -710,20 +771,19 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
 
   const saveItemSettings = async (id: string, settings: ItemSettings) => {
     needsConnection()
-    const { lowLevel, targetLevel } = settings
-    if (lowLevel !== null && targetLevel !== null && targetLevel < lowLevel) {
+    const { lowLevel, targetLevel, buyQuantity } = settings
+    if (lowLevel != null && targetLevel != null && targetLevel < lowLevel) {
       throw new Error("The full level should be at least the low level")
     }
+    if (buyQuantity !== undefined && buyQuantity !== null && !(buyQuantity > 0)) {
+      throw new Error("Enter how much you buy (more than 0)")
+    }
+    const changes: Record<string, unknown> = { expiry_date: settings.expiryDate || null, updated_by: userId }
+    if (lowLevel !== undefined) changes.low_level = lowLevel
+    if (targetLevel !== undefined) changes.target_level = targetLevel
+    if (buyQuantity !== undefined) changes.buy_quantity = buyQuantity
     const supabase = createClient()
-    const { error } = await supabase
-      .from("inventory_items")
-      .update({
-        low_level: lowLevel,
-        target_level: targetLevel,
-        expiry_date: settings.expiryDate || null,
-        updated_by: userId,
-      })
-      .eq("id", id)
+    const { error } = await supabase.from("inventory_items").update(changes).eq("id", id)
     if (error) throw new Error(messageOf(error, "Failed to save settings"))
     await fetchAll()
   }
@@ -836,15 +896,23 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
 
   const getItem = (id: string) => items.find((item) => item.id === id)
 
-  // Marking out of stock sets the quantity to 0; back in stock refills to the target level.
-  const toggleStock = async (id: string, inStock: boolean): Promise<void> => {
-    const current = items.find((i) => i.id === id)
-    if (!current) return
-    const quantity = inStock
-      ? current.targetLevel ?? Math.max(1, (current.lowLevel ?? 0) + 1)
-      : 0
-    await setQuantity(id, quantity)
-  }
+  const setStatus = (id: string, status: StockStatus) =>
+    runOrQueue({ kind: "status", itemId: id, status }, async () => {
+      // Show it straight away; the server sends the same result back.
+      const itemsNow = items
+      setItems((prev) => applyItems({ kind: "status", itemId: id, status }, prev))
+      setCartRows((prev) => applyCart({ kind: "status", itemId: id, status }, prev, itemsNow))
+      const supabase = createClient()
+      const { error } = await supabase.rpc("set_item_status", { p_item_id: id, p_status: status })
+      if (error) {
+        if (!isNetworkError(error)) await fetchAll()
+        throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to update the item"))
+      }
+      await fetchAll()
+    })
+
+  // In stock = Have; out of stock = Over.
+  const toggleStock = (id: string, inStock: boolean): Promise<void> => setStatus(id, inStock ? "have" : "out")
 
   const itemNames = new Map(items.map((i) => [i.id, i.name]))
   const cart: CartLine[] = cartRows.map((r) => ({
@@ -885,6 +953,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
         cart,
         cartByItem,
         recurringByItem,
+        setStatus,
         adjustQuantity: adjust,
         setQuantity,
         saveItemSettings,

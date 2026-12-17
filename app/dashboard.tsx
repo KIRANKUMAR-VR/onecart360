@@ -7,10 +7,11 @@ import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
 import Image from "next/image"
 import {
-  Plus, Minus, ChevronDown, Package, PackageX,
-  Search, X, AlertTriangle, ShoppingCart, CalendarClock, Repeat
+  Plus, ChevronDown, Package, PackageX,
+  Search, X, ShoppingCart, CalendarClock, Repeat
 } from "lucide-react"
-import { useItems } from "@/contexts/items-context"
+import { useItems, statusOf, type CartLine } from "@/contexts/items-context"
+import { StatusPicker } from "@/components/status-picker"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { HomeSwitcher } from "@/components/home-switcher"
 import { HomeAvatar } from "@/components/home-avatar"
@@ -18,7 +19,7 @@ import { ItemThumb } from "@/components/item-thumb"
 import { ViewToggle } from "@/components/view-toggle"
 import { useViewMode, type ViewMode } from "@/lib/view-mode"
 import { useHome } from "@/contexts/home-context"
-import { expiryLabel, expiryState, formatQuantity, stepFor } from "@/lib/catalogue"
+import { expiryLabel, expiryState, formatQuantity, statusLabel, type StockStatus } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
 import { ItemSheet } from "@/components/item-sheet"
 import { ModeSwitch } from "@/components/mode-switch"
@@ -43,53 +44,37 @@ function getGreeting() {
   return "Good Evening"
 }
 
-// Item card — tap to open the item sheet; − / + change stock straight away.
+// Item card — tap to open the item sheet; Have · Low · Over set what is at home.
 function DashboardItemCard({
   item,
-  inCart,
+  cartLine,
   regular,
-  onAdjust,
+  onStatus,
   onOpen,
   view = "list",
 }: {
   item: PantryItemData
-  inCart: boolean
+  cartLine: CartLine | undefined
   regular: boolean
   view?: ViewMode
-  onAdjust: (id: string, delta: number) => Promise<void>
+  onStatus: (item: PantryItemData, status: StockStatus) => void
   onOpen: (item: PantryItemData) => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const step = stepFor(item.unit)
+  const status = statusOf(item)
   const exp = expiryState(item.expiryDate, item.stockedAt)
   const expText = expiryLabel(exp.state, exp.daysLeft)
-
-  const change = async (delta: number) => {
-    try {
-      setBusy(true)
-      await onAdjust(item.id, delta)
-    } catch (err) {
-      alert(friendlyError(err, "Could not update"))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const cartText = cartLine ? `In cart · ${formatQuantity(cartLine.quantity)} ${cartLine.unit}` : null
 
   if (view === "grid") {
-    const badge = !item.inStock
-      ? { text: item.quantity <= 0 ? "Finished" : "Low", cls: "bg-yellow-100 text-yellow-800 border-yellow-200" }
+    const badge = cartText
+      ? { text: cartText, cls: "bg-primary/10 text-primary border-primary/20" }
       : expText
         ? { text: expText, cls: exp.state === "expired" ? "bg-red-50 text-red-700 border-red-200" : "bg-orange-50 text-orange-700 border-orange-200" }
-        : inCart
-          ? { text: "In cart", cls: "bg-primary/10 text-primary border-primary/20" }
-          : regular
-            ? { text: "Regular", cls: "bg-sky-50 text-sky-700 border-sky-200" }
-            : null
+        : regular
+          ? { text: "Regular", cls: "bg-sky-50 text-sky-700 border-sky-200" }
+          : null
     return (
-      <div className={cn(
-        "flex flex-col rounded-2xl border bg-card p-2 shadow-sm transition-all duration-200",
-        !item.inStock ? "bg-low-stock-bg border-yellow-200" : "border-border/50",
-      )}>
+      <div className="flex flex-col rounded-2xl border border-border/50 bg-card p-2 shadow-sm">
         <button className="relative text-left" onClick={() => onOpen(item)} aria-label={`Open ${item.name}`}>
           <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
           {badge && (
@@ -97,80 +82,40 @@ function DashboardItemCard({
               {badge.text}
             </span>
           )}
-          <span className={cn("mt-1.5 line-clamp-2 block text-[13px] font-semibold leading-tight", !item.inStock && "text-low-stock")}>{item.name}</span>
+          <span className="mt-1.5 line-clamp-2 block text-[13px] font-semibold leading-tight">{item.name}</span>
           <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.category}</span>
         </button>
-        <div className="mt-auto flex items-center justify-between gap-1 pt-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8 rounded-lg"
-            onClick={() => change(-step)}
-            disabled={busy || item.quantity <= 0}
-            aria-label={`Used ${step} ${item.unit} of ${item.name}`}
-          >
-            <Minus className="h-4 w-4" />
-          </Button>
-          <span className="min-w-0 truncate text-xs font-semibold">{formatQuantity(item.quantity)} {item.unit}</span>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8 rounded-lg"
-            onClick={() => change(step)}
-            disabled={busy}
-            aria-label={`Added ${step} ${item.unit} of ${item.name}`}
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
+        <StatusPicker
+          value={status}
+          onChange={(s) => onStatus(item, s)}
+          itemName={item.name}
+          className="mt-auto w-full justify-between pt-0.5 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-1"
+        />
       </div>
     )
   }
 
   return (
-    <div
-      className={cn(
-        "flex items-center justify-between gap-2 pl-4 pr-2 py-3 rounded-xl bg-card shadow-sm border border-border/50 transition-all duration-200",
-        !item.inStock && "bg-low-stock-bg border-yellow-200"
-      )}
-    >
-      <ItemThumb productId={item.productId} name={item.name} category={item.category} className="-ml-1 mr-1" />
-      <button
-        className="flex-1 min-w-0 text-left"
-        onClick={() => onOpen(item)}
-        aria-label={`Open ${item.name}`}
-      >
-        <span className={cn("block font-semibold text-sm truncate", !item.inStock && "text-low-stock")}>
-          {item.name}
-        </span>
-        <p className="text-xs text-muted-foreground mt-0.5 truncate">
-          <span className="font-medium text-foreground/80">{formatQuantity(item.quantity)} {item.unit}</span> &middot; {item.category}
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-card py-2.5 pl-3 pr-2 shadow-sm">
+      <ItemThumb productId={item.productId} name={item.name} category={item.category} className="mr-0.5" />
+      <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(item)} aria-label={`Open ${item.name}`}>
+        <span className="block truncate text-sm font-semibold">{item.name}</span>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {cartText ? <span className="font-medium text-primary">✓ {cartText}</span> : item.category}
         </p>
-        {(!item.inStock || expText || inCart || regular) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            {!item.inStock && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200">
-                <AlertTriangle className="h-2.5 w-2.5" />
-                {item.quantity <= 0 ? "Finished" : "Running low"}
-              </span>
-            )}
+        {(expText || regular) && (
+          <div className="mt-1 flex flex-wrap items-center gap-1">
             {expText && (
               <span className={cn(
-                "inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border",
-                exp.state === "expired" ? "bg-red-50 text-red-700 border-red-200" : "bg-orange-50 text-orange-700 border-orange-200"
+                "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                exp.state === "expired" ? "border-red-200 bg-red-50 text-red-700" : "border-orange-200 bg-orange-50 text-orange-700"
               )}>
                 <CalendarClock className="h-2.5 w-2.5" />
                 {expText}
               </span>
             )}
-            {inCart && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                <ShoppingCart className="h-2.5 w-2.5" />
-                In cart
-              </span>
-            )}
             {regular && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
                 <Repeat className="h-2.5 w-2.5" />
                 Regular
               </span>
@@ -178,29 +123,7 @@ function DashboardItemCard({
           </div>
         )}
       </button>
-
-      <div className="flex items-center gap-1 shrink-0">
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-9 w-9 rounded-lg"
-          onClick={() => change(-step)}
-          disabled={busy || item.quantity <= 0}
-          aria-label={`Used ${step} ${item.unit} of ${item.name}`}
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-9 w-9 rounded-lg"
-          onClick={() => change(step)}
-          disabled={busy}
-          aria-label={`Added ${step} ${item.unit} of ${item.name}`}
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-      </div>
+      <StatusPicker value={status} onChange={(s) => onStatus(item, s)} itemName={item.name} />
     </div>
   )
 }
@@ -219,7 +142,7 @@ function SkeletonCard() {
 }
 
 export default function Dashboard() {
-  const { items, cart, cartByItem, recurringByItem, adjustQuantity, isLoading: itemsLoading, error } = useItems()
+  const { items, cart, cartByItem, recurringByItem, setStatus, isLoading: itemsLoading, error } = useItems()
   const { homes, currentHome, userId, accountDeletedAt, myStore, isLoading: homesLoading } = useHome()
   // Show the loading skeleton until both the home and its items are known.
   const isLoading = itemsLoading || homesLoading
@@ -254,6 +177,32 @@ export default function Dashboard() {
   const [search, setSearch] = useState("")
   const [view, setView] = useViewMode("home", "list")
   const [filter, setFilter] = useState<FilterType>("all")
+  // Last status change, with Undo.
+  const [toast, setToast] = useState<{ id: string; prev: StockStatus; text: string } | null>(null)
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 5000)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  const changeStatus = async (item: PantryItemData, status: StockStatus, undo = false) => {
+    const prev = statusOf(item)
+    if (!undo) {
+      setToast({
+        id: item.id,
+        prev,
+        text: status === "have" ? `${item.name}: back to Have` : `${item.name}: ${statusLabel(status)} · added to cart`,
+      })
+    } else {
+      setToast(null)
+    }
+    try {
+      await setStatus(item.id, status)
+    } catch (err) {
+      setToast(null)
+      alert(friendlyError(err, "Could not update"))
+    }
+  }
 
   const filteredItems = useMemo(() => {
     let result = items
@@ -278,9 +227,9 @@ export default function Dashboard() {
 
   const filters: { label: string; value: FilterType }[] = [
     { label: "All", value: "all" },
-    { label: `Running low${outOfStockCount ? ` (${outOfStockCount})` : ""}`, value: "low" },
+    { label: `Needs buying${outOfStockCount ? ` (${outOfStockCount})` : ""}`, value: "low" },
     ...(expiringCount ? [{ label: `Expiring (${expiringCount})`, value: "expiring" as FilterType }] : []),
-    { label: "In stock", value: "in-stock" },
+    { label: "At home", value: "in-stock" },
   ]
 
   if (!homesLoading && accountDeletedAt) {
@@ -330,7 +279,7 @@ export default function Dashboard() {
                 </span>
                 {outOfStockCount > 0 && (
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-700 border border-yellow-200">
-                    {outOfStockCount} low
+                    {outOfStockCount} to buy
                   </span>
                 )}
               </div>
@@ -366,7 +315,7 @@ export default function Dashboard() {
               </span>
               {outOfStockCount > 0 && (
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-700 border border-yellow-200">
-                  {outOfStockCount} running low
+                  {outOfStockCount} to buy
                 </span>
               )}
               {cart.length > 0 && (
@@ -430,6 +379,12 @@ export default function Dashboard() {
           </div>
         )}
 
+        {!isLoading && items.length > 0 && (
+          <p className="-mt-1 text-xs text-muted-foreground">
+            Tap <span className="font-semibold text-amber-700">Low</span> or <span className="font-semibold text-red-700">Over</span> and it goes into the cart.
+          </p>
+        )}
+
         {/* ── Loading skeletons ── */}
         {isLoading && (
           <div className="flex flex-col gap-3 mt-2">
@@ -487,7 +442,7 @@ export default function Dashboard() {
                   <button className="flex items-center justify-between w-full px-3 py-2.5 rounded-xl bg-yellow-50 border border-yellow-200 hover:bg-yellow-100 transition-colors">
                     <div className="flex items-center gap-2">
                       <PackageX className="h-4 w-4 text-yellow-600" />
-                      <span className="font-semibold text-sm text-yellow-800">Running low</span>
+                      <span className="font-semibold text-sm text-yellow-800">Needs buying</span>
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-yellow-200 text-yellow-700">
                         {outOfStockItems.length}
                       </span>
@@ -504,9 +459,9 @@ export default function Dashboard() {
                       <DashboardItemCard
                         key={item.id}
                         item={item}
-                        inCart={cartByItem.has(item.id)}
+                        cartLine={cartByItem.get(item.id)}
                         regular={recurringByItem.has(item.id)}
-                        onAdjust={adjustQuantity}
+                        onStatus={changeStatus}
                         onOpen={(i) => setOpenItemId(i.id)}
                         view={view}
                       />
@@ -523,7 +478,7 @@ export default function Dashboard() {
                   <button className="flex items-center justify-between w-full px-3 py-2.5 rounded-xl bg-primary/8 border border-primary/15 hover:bg-primary/12 transition-colors">
                     <div className="flex items-center gap-2">
                       <Package className="h-4 w-4 text-primary" />
-                      <span className="font-semibold text-sm text-primary">In stock</span>
+                      <span className="font-semibold text-sm text-primary">At home</span>
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary">
                         {inStockItems.length}
                       </span>
@@ -540,9 +495,9 @@ export default function Dashboard() {
                       <DashboardItemCard
                         key={item.id}
                         item={item}
-                        inCart={cartByItem.has(item.id)}
+                        cartLine={cartByItem.get(item.id)}
                         regular={recurringByItem.has(item.id)}
-                        onAdjust={adjustQuantity}
+                        onStatus={changeStatus}
                         onOpen={(i) => setOpenItemId(i.id)}
                         view={view}
                       />
@@ -565,6 +520,25 @@ export default function Dashboard() {
           <Plus className="h-5 w-5" />
           Add Item
         </Link>
+      )}
+
+      {/* ── Last change, with Undo ── */}
+      {toast && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-foreground px-4 py-3 text-background shadow-lg"
+        >
+          <span className="min-w-0 truncate text-sm">{toast.text}</span>
+          <button
+            className="shrink-0 px-1 text-sm font-semibold text-emerald-300"
+            onClick={() => {
+              const it = items.find((i) => i.id === toast.id)
+              if (it) void changeStatus(it, toast.prev, true)
+            }}
+          >
+            Undo
+          </button>
+        </div>
       )}
 
       {/* ── Item details ── */}
