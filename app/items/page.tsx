@@ -191,10 +191,12 @@ export default function ItemsPage() {
                     {item.category}
                   </p>
                   <div className="mt-auto flex items-center gap-1 pt-2">
-                    <Button variant="outline" size="sm" className="h-8 flex-1 px-2" onClick={() => handleEdit(item)}>
-                      <Pencil className="h-3.5 w-3.5 mr-1" />
-                      Edit
-                    </Button>
+                    {!item.productId && (
+                      <Button variant="outline" size="sm" className="h-8 flex-1 px-2" onClick={() => handleEdit(item)}>
+                        <Pencil className="h-3.5 w-3.5 mr-1" />
+                        Edit
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -234,14 +236,16 @@ export default function ItemsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-4">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEdit(item)}
-                        >
-                          <Pencil className="h-3.5 w-3.5 mr-1" />
-                          Edit
-                        </Button>
+                        {!item.productId && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEdit(item)}
+                          >
+                            <Pencil className="h-3.5 w-3.5 mr-1" />
+                            Edit
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"

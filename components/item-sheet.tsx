@@ -78,6 +78,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   const expText = expiryLabel(exp.state, exp.daysLeft)
 
   const status = statusOf(item)
+  const fromOneCart = Boolean(item.productId)
   const bump = (dir: 1 | -1) => {
     const current = parseNum(buy)
     const base = current === null || Number.isNaN(current) ? 0 : current
@@ -101,8 +102,8 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
   const handleSave = async () => {
     setError(null)
     const b = parseNum(buy)
-    if (!name.trim()) return setError("Enter the item name.")
-    if (!category.trim()) return setError("Enter a category.")
+    if (!fromOneCart && !name.trim()) return setError("Enter the item name.")
+    if (!fromOneCart && !category.trim()) return setError("Enter a category.")
     if (b === null || Number.isNaN(b) || b <= 0) return setError("Enter how much you buy (more than 0).")
 
     let recurring: RecurringInput | null = null
@@ -126,7 +127,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
       const settingsChanged = b !== (item.buyQuantity ?? null) || (expiry || null) !== (item.expiryDate ?? null)
       if (settingsChanged) await saveItemSettings(item.id, { buyQuantity: b, expiryDate: expiry || null })
       const detailsChanged =
-        name.trim() !== item.name || category.trim() !== item.category || unitValue !== normaliseUnit(item.unit)
+        !fromOneCart && (name.trim() !== item.name || category.trim() !== item.category || unitValue !== normaliseUnit(item.unit))
       if (detailsChanged) await updateItem(item.id, name.trim(), item.quantity, unitValue, category.trim())
       const ruleChanged =
         Boolean(rule) !== regular ||
@@ -178,11 +179,15 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
         <div className="mx-auto w-full max-w-lg px-4">
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="pr-8">{item.name}</SheetTitle>
-            <SheetDescription>What is at home, how much you buy, and when.</SheetDescription>
+            <SheetDescription>
+              {item.category} · {UNITS.find((u) => u.value === normaliseUnit(item.unit))?.label ?? item.unit}
+              {fromOneCart && " · from OneCart picks"}
+            </SheetDescription>
           </SheetHeader>
 
           <div className="flex flex-col gap-5 pb-4">
-            {/* Details */}
+            {/* Details: only the family's own items can be renamed; OneCart picks stay as they are */}
+            {!fromOneCart && (
             <section className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
                 <Label htmlFor="item-name" className="text-xs">Name</Label>
@@ -205,6 +210,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
                 </Select>
               </div>
             </section>
+            )}
 
             {/* What is at home */}
             <section>
