@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Clock, Loader2, Plus, Search, Tag, X } from "lucide-react"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
@@ -59,6 +59,11 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
     if (!target || !query.trim() || everyBrand.length) return
     allBrands().then(setEveryBrand).catch(() => undefined)
   }, [query, target, everyBrand.length, allBrands])
+
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 })
+  }, [query])
 
   const q = query.trim().toLowerCase()
   const shown = useMemo(() => {
@@ -126,10 +131,21 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
             <SheetTitle className="pr-8">Brands for {target.itemName}</SheetTitle>
             <SheetDescription>Tap in the order you prefer · up to {MAX}. Optional.</SheetDescription>
           </SheetHeader>
+          {/* Search stays in place while the brands scroll under it */}
+          <label className="relative mb-3 block">
+            <span className="sr-only">Search brands</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search or type a brand" className="h-11 pl-9 pr-9" autoComplete="off" maxLength={80} />
+            {query && (
+              <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground" aria-label="Clear search">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
         </div>
 
         {/* The list scrolls on its own, between the title and the Save bar */}
-        <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain" style={{ WebkitOverflowScrolling: "touch" }}>
+        <div ref={listRef} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain border-t border-border/60 pt-3" style={{ WebkitOverflowScrolling: "touch" }}>
         <div className="mx-auto w-full max-w-lg px-4">
           <div className="flex flex-col gap-4 pb-4">
             {picks.length > 0 && (
@@ -162,12 +178,6 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
                 <p className="py-2 text-[11px] text-muted-foreground">Tap the shop to change where each brand is bought. “Any shop” fits everywhere.</p>
               </section>
             )}
-
-            <label className="relative block">
-              <span className="sr-only">Search brands</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search or type a brand" className="h-11 pl-9" autoComplete="off" maxLength={80} />
-            </label>
 
             <section>
               {!q && <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{target.productId ? "Most picked" : "Your item"}</p>}
