@@ -61,6 +61,8 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
   }, [query, target, everyBrand.length, allBrands])
 
   const listRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [typeHint, setTypeHint] = useState(false)
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 })
   }, [query])
@@ -135,7 +137,7 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
           <label className="relative mb-3 block">
             <span className="sr-only">Search brands</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search or type a brand" className="h-11 pl-9 pr-9" autoComplete="off" maxLength={80} />
+            <Input ref={searchRef} value={query} onChange={(e) => { setQuery(e.target.value); setTypeHint(false) }} placeholder="Search or type a brand" className="h-11 pl-9 pr-9" autoComplete="off" maxLength={80} />
             {query && (
               <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground" aria-label="Clear search">
                 <X className="h-4 w-4" />
@@ -145,7 +147,7 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
         </div>
 
         {/* The list scrolls on its own, between the title and the Save bar */}
-        <div ref={listRef} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain border-t border-border/60 pt-3" style={{ WebkitOverflowScrolling: "touch" }}>
+        <div ref={listRef} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain border-t border-border/60 pt-3 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/40" style={{ WebkitOverflowScrolling: "touch" }}>
         <div className="mx-auto w-full max-w-lg px-4">
           <div className="flex flex-col gap-4 pb-4">
             {picks.length > 0 && (
@@ -213,7 +215,22 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
                     <Button variant="ghost" size="sm" onClick={() => setShowAll(true)} className="text-primary">Show all {list?.length} brands</Button>
                   )}
                   {!q && list?.length === 0 && (
-                    <p className="py-2 text-sm text-muted-foreground">Type the brand you buy in the box above.</p>
+                    <p className="py-2 text-sm text-muted-foreground">No brands listed for this item yet.</p>
+                  )}
+                  {!q && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTypeHint(true)
+                          searchRef.current?.focus()
+                        }}
+                        className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-primary/50 text-sm font-semibold text-primary"
+                      >
+                        <Plus className="h-4 w-4" /> Add your own brand
+                      </button>
+                      {typeHint && <p className="text-center text-xs text-muted-foreground">Type the brand name in the box above, then tap “Add”.</p>}
+                    </>
                   )}
                   {q && !exact && (
                     <button
