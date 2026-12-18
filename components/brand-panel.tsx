@@ -120,13 +120,17 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-2xl px-0 pb-0">
-        <div className="mx-auto w-full max-w-lg px-4">
+      <SheetContent side="bottom" className="flex h-[88dvh] max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-t-2xl px-0 pb-0">
+        <div className="mx-auto w-full max-w-lg shrink-0 px-4">
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="pr-8">Brands for {target.itemName}</SheetTitle>
             <SheetDescription>Tap in the order you prefer · up to {MAX}. Optional.</SheetDescription>
           </SheetHeader>
+        </div>
 
+        {/* The list scrolls on its own, between the title and the Save bar */}
+        <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain" style={{ WebkitOverflowScrolling: "touch" }}>
+        <div className="mx-auto w-full max-w-lg px-4">
           <div className="flex flex-col gap-4 pb-4">
             {picks.length > 0 && (
               <section className="rounded-xl border border-border/70 px-3 py-1">
@@ -218,8 +222,9 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
             {error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
           </div>
         </div>
+        </div>
 
-        <div className="sticky bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+        <div className="shrink-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
           <div className="mx-auto flex max-w-lg gap-2">
             <Button variant="outline" className="h-11 flex-1" onClick={onClose} disabled={busy}>Cancel</Button>
             <Button className="h-11 flex-1" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save brands"}</Button>
