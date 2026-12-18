@@ -120,7 +120,7 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="flex h-[88dvh] max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-t-2xl px-0 pb-0">
+      <SheetContent side="bottom" onOpenAutoFocus={(e) => e.preventDefault()} className="flex h-[88dvh] max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-t-2xl px-0 pb-0">
         <div className="mx-auto w-full max-w-lg shrink-0 px-4">
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="pr-8">Brands for {target.itemName}</SheetTitle>
@@ -241,12 +241,15 @@ export function BrandTag({
   itemName,
   onOpen,
   compact = false,
+  iconOnly = false,
   className,
 }: {
   itemId: string
   itemName: string
   onOpen: () => void
   compact?: boolean
+  /** Just the tag icon (filled when a brand is set); the name shows elsewhere on the card. */
+  iconOnly?: boolean
   className?: string
 }) {
   const { choicesByItem } = useBrands()
@@ -262,12 +265,12 @@ export function BrandTag({
       className={cn(
         "inline-flex h-8 max-w-[9rem] shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold",
         first ? "border-primary/40 bg-primary/10 text-primary" : "border-dashed border-border text-muted-foreground hover:text-foreground",
-        compact && !first && "w-8 justify-center px-0",
+        ((compact && !first) || iconOnly) && "w-8 justify-center px-0",
         className,
       )}
     >
-      <Tag className="h-3.5 w-3.5 shrink-0" />
-      {first ? <span className="truncate">{first.brand.name}</span> : !compact && <span>Brand</span>}
+      <Tag className={cn("h-3.5 w-3.5 shrink-0", iconOnly && first && "fill-primary/20")} />
+      {iconOnly ? null : first ? <span className="truncate">{first.brand.name}</span> : !compact && <span>Brand</span>}
     </button>
   )
 }

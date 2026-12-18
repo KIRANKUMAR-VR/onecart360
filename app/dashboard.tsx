@@ -23,6 +23,7 @@ import { expiryLabel, expiryState, formatQuantity, statusLabel, type StockStatus
 import { DashboardMenu } from "@/components/dashboard-menu"
 import { ItemSheet } from "@/components/item-sheet"
 import { BrandPanel, BrandTag, type BrandTarget } from "@/components/brand-panel"
+import { useBrands } from "@/contexts/brands-context"
 import { ModeSwitch } from "@/components/mode-switch"
 import { OrderRepliesBanner } from "@/components/order-replies-banner"
 import { Button } from "@/components/ui/button"
@@ -64,6 +65,7 @@ function DashboardItemCard({
   onBrand: (item: PantryItemData) => void
 }) {
   const status = statusOf(item)
+  const firstBrand = useBrands().choicesByItem.get(item.id)?.[0]?.brand.name
   const exp = expiryState(item.expiryDate, item.stockedAt)
   const expText = expiryLabel(exp.state, exp.daysLeft)
   const cartText = cartLine ? `In cart · ${formatQuantity(cartLine.quantity)} ${cartLine.unit}` : null
@@ -106,6 +108,7 @@ function DashboardItemCard({
         <span className="block truncate text-sm font-semibold">{item.name}</span>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {cartText ? <span className="font-medium text-primary">✓ {cartText}</span> : item.category}
+          {firstBrand && <span className="font-semibold text-primary"> · {firstBrand}</span>}
         </p>
         {(expText || regular) && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -127,7 +130,7 @@ function DashboardItemCard({
           </div>
         )}
       </button>
-      <BrandTag itemId={item.id} itemName={item.name} onOpen={() => onBrand(item)} compact />
+      <BrandTag itemId={item.id} itemName={item.name} onOpen={() => onBrand(item)} iconOnly />
       <StatusPicker value={status} onChange={(s) => onStatus(item, s)} itemName={item.name} />
     </div>
   )
