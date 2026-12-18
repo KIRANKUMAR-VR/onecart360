@@ -26,13 +26,15 @@ function defaultBuy(p: CatalogueProduct): number {
 }
 
 export default function AddItemsPage() {
-  const { items, addItem, addItems } = useItems()
+  const { items, addItem, addItems, deleteItem } = useItems()
   const [catalogue, setCatalogue] = useState<CatalogueProduct[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const [busyId, setBusyId] = useState<string | null>(null)
   const [addedNow, setAddedNow] = useState(0)
+  // Products added on this visit can be taken back with one tap.
+  const [justAdded, setJustAdded] = useState<Set<string>>(new Set())
   const [own, setOwn] = useState<"none" | "single" | "paste">("none")
   const [error, setError] = useState<string | null>(null)
 
@@ -67,8 +69,29 @@ export default function AddItemsPage() {
       setBusyId(p.id)
       await addItem(p.name, 0, p.unit, p.category, p.id)
       setAddedNow((n) => n + 1)
+      setJustAdded((prev) => new Set(prev).add(p.id))
     } catch (err) {
       setError(friendlyError(err, `Could not add ${p.name}`))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const undoAdd = async (p: CatalogueProduct) => {
+    const item = items.find((i) => i.productId === p.id)
+    if (!item) return
+    setError(null)
+    try {
+      setBusyId(p.id)
+      await deleteItem(item.id)
+      setAddedNow((n) => Math.max(0, n - 1))
+      setJustAdded((prev) => {
+        const next = new Set(prev)
+        next.delete(p.id)
+        return next
+      })
+    } catch (err) {
+      setError(friendlyError(err, `Could not remove ${p.name}`))
     } finally {
       setBusyId(null)
     }
@@ -239,7 +262,20 @@ export default function AddItemsPage() {
                         {searching ? `${p.category} · ` : ""}Buy {formatQuantity(defaultBuy(p))} {p.unit}
                       </p>
                     </div>
-                    {have ? (
+                    {have && justAdded.has(p.id) ? (
+                      <button
+                        type="button"
+                        onClick={() => undoAdd(p)}
+                        disabled={busyId === p.id}
+                        aria-label={`Remove ${p.name} (added by mistake)`}
+                        className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-primary bg-primary text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Added
+                        <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-primary-foreground/20 px-1.5 py-0.5 text-[11px]">
+                          <X className="h-3 w-3" /> Remove
+                        </span>
+                      </button>
+                    ) : have ? (
                       <span className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-primary/10 text-xs font-semibold text-primary">
                         <Check className="h-3.5 w-3.5" /> At home
                       </span>
