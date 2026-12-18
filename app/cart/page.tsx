@@ -9,6 +9,7 @@ import { statusOf, useItems, type CartLine } from "@/contexts/items-context"
 import { ItemThumb } from "@/components/item-thumb"
 import { ViewToggle } from "@/components/view-toggle"
 import { useViewMode } from "@/lib/view-mode"
+import { loadCatalogue, type CatalogueProduct } from "@/lib/catalogue-client"
 import { createClient } from "@/lib/supabase/client"
 import { useHome } from "@/contexts/home-context"
 import { useFeature } from "@/lib/features"
@@ -20,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
-import { UNITS, displayName, formatQuantity, stepFor } from "@/lib/catalogue"
+import { UNITS, formatQuantity, stepFor } from "@/lib/catalogue"
 import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
 
@@ -390,57 +391,6 @@ function BuyDialog({
 
 
 // ── Browse and add (home items + OneCart picks) ─────────────────
-interface CatalogueProduct {
-  id: string
-  name: string
-  unit: string
-  category: string
-  imageUrl: string | null
-}
-
-// OneCart picks rarely change: load it once per visit.
-let catalogueCache: Promise<CatalogueProduct[]> | null = null
-
-function loadCatalogue(): Promise<CatalogueProduct[]> {
-  if (!catalogueCache) {
-    catalogueCache = (async () => {
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, variant, unit, image_url, categories(name, sort_order)")
-        .eq("is_active", true)
-        .order("name")
-      if (error) {
-        catalogueCache = null
-        throw error
-      }
-      type Row = {
-        id: string
-        name: string
-        variant: string | null
-        unit: string
-        image_url: string | null
-        categories: { name: string; sort_order: number | null } | { name: string; sort_order: number | null }[] | null
-      }
-      const rows = (data ?? []) as Row[]
-      const withOrder = rows.map((r) => {
-        const cat = Array.isArray(r.categories) ? r.categories[0] : r.categories
-        return {
-          id: r.id,
-          name: displayName(r.name, r.variant),
-          unit: r.unit,
-          category: cat?.name ?? "Others",
-          imageUrl: r.image_url,
-          order: cat?.sort_order ?? 999,
-        }
-      })
-      withOrder.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-      return withOrder.map((p) => ({ id: p.id, name: p.name, unit: p.unit, category: p.category, imageUrl: p.imageUrl }))
-    })()
-  }
-  return catalogueCache
-}
-
 /** A sensible amount to buy of something not yet at home. */
 function defaultBuy(unit: string): number {
   if (unit === "g" || unit === "ml") return 500
