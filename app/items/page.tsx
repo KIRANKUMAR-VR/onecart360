@@ -1,41 +1,80 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Package, Pencil } from "lucide-react"
+import { ArrowLeft, Check, ClipboardList, PenLine, Plus, Search, X } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
 import { ItemThumb } from "@/components/item-thumb"
-import { ViewToggle } from "@/components/view-toggle"
-import { useViewMode } from "@/lib/view-mode"
 import { AddItemForm } from "@/components/add-item-form"
 import { ImportItems } from "@/components/import-items"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty"
-import type { PantryItemData } from "@/components/pantry-item"
-import { ItemSheet } from "@/components/item-sheet"
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { statusLabel } from "@/lib/catalogue"
-import { statusOf } from "@/contexts/items-context"
+import { Input } from "@/components/ui/input"
+import { formatQuantity } from "@/lib/catalogue"
+import { loadCatalogue, type CatalogueProduct } from "@/lib/catalogue-client"
 import { friendlyError } from "@/lib/offline"
+import { cn } from "@/lib/utils"
 
-export default function ItemsPage() {
-  const { items, addItem, addItems, updateItem, deleteItem, isLoading, error } = useItems()
-  const [editingItem, setEditingItem] = useState<PantryItemData | null>(null)
-  const [view, setView] = useViewMode("items", "list")
-  const [openItemId, setOpenItemId] = useState<string | null>(null)
-  const openItem = openItemId ? items.find((i) => i.id === openItemId) ?? null : null
-  const [confirmDelete, setConfirmDelete] = useState<PantryItemData | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [apiError, setApiError] = useState<string | null>(null)
+/** Every word typed must appear in the product's name or category. */
+function matches(p: CatalogueProduct, words: string[]) {
+  const hay = `${p.name} ${p.category}`.toLowerCase()
+  return words.every((w) => hay.includes(w))
+}
 
-  const handleAddOrUpdate = async (
+function defaultBuy(p: CatalogueProduct): number {
+  if (p.usualBuy) return p.usualBuy
+  return p.unit === "g" || p.unit === "ml" ? 500 : 1
+}
+
+export default function AddItemsPage() {
+  const { items, addItem, addItems } = useItems()
+  const [catalogue, setCatalogue] = useState<CatalogueProduct[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
+  const [query, setQuery] = useState("")
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [addedNow, setAddedNow] = useState(0)
+  const [own, setOwn] = useState<"none" | "single" | "paste">("none")
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    loadCatalogue()
+      .then((list) => {
+        setCatalogue(list)
+        setCategory((c) => c ?? list[0]?.category ?? null)
+      })
+      .catch(() => setLoadError("Could not load OneCart products. Check your connection and try again."))
+  }, [])
+
+  const atHome = useMemo(
+    () => new Set(items.flatMap((i) => (i.productId ? [i.productId] : []))),
+    [items],
+  )
+  const categories = useMemo(
+    () => (catalogue ? Array.from(new Set(catalogue.map((p) => p.category))) : []),
+    [catalogue],
+  )
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const searching = words.length > 0
+  const shown = !catalogue
+    ? []
+    : searching
+      ? catalogue.filter((p) => matches(p, words)).slice(0, 60)
+      : catalogue.filter((p) => p.category === category)
+
+  const add = async (p: CatalogueProduct) => {
+    setError(null)
+    try {
+      setBusyId(p.id)
+      await addItem(p.name, 0, p.unit, p.category, p.id)
+      setAddedNow((n) => n + 1)
+    } catch (err) {
+      setError(friendlyError(err, `Could not add ${p.name}`))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const ownAdd = async (
     name: string,
     quantity: number,
     unit: string,
@@ -43,253 +82,191 @@ export default function ItemsPage() {
     productId?: string,
     levels?: { lowLevel?: number | null; targetLevel?: number | null; buyQuantity?: number | null },
   ) => {
+    setError(null)
     try {
-      setApiError(null)
-      if (editingItem) {
-        await updateItem(editingItem.id, name, quantity, unit, category)
-        setEditingItem(null)
-      } else {
-        await addItem(name, quantity, unit, category, productId, levels)
-      }
+      await addItem(name, quantity, unit, category, productId, levels)
+      setAddedNow((n) => n + 1)
+      setOwn("none")
     } catch (err) {
-      const message = friendlyError(err, 'An error occurred')
-      setApiError(message)
-    }
-  }
-
-  const handleEdit = (item: PantryItemData) => {
-    setOpenItemId(item.id)
-    setApiError(null)
-  }
-
-  const handleCancelEdit = () => {
-    setEditingItem(null)
-    setApiError(null)
-  }
-
-  const handleDelete = async () => {
-    if (!confirmDelete) return
-    const id = confirmDelete.id
-    try {
-      setApiError(null)
-      setIsDeleting(true)
-      await deleteItem(id)
-      if (editingItem?.id === id) setEditingItem(null)
-      setConfirmDelete(null)
-    } catch (err) {
-      setApiError(friendlyError(err, 'Failed to delete item'))
-      setConfirmDelete(null)
-    } finally {
-      setIsDeleting(false)
+      setError(friendlyError(err, "Could not add the item"))
     }
   }
 
   return (
-    <main className="min-h-screen pb-8">
-      <header className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
-        <div className="max-w-lg mx-auto px-4 py-4">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" asChild>
-              <Link href="/" aria-label="Back to dashboard">
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
-            </Button>
-            <div>
-              <h1 className="text-xl font-semibold">Manage Items</h1>
-              <p className="text-sm text-muted-foreground">
-                Add anything you keep at home
-              </p>
-            </div>
+    <main className="min-h-screen pb-28">
+      <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
+          <Button variant="ghost" size="icon" asChild>
+            <Link href="/" aria-label="Back to home">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-semibold">Add items</h1>
+            <p className="text-sm text-muted-foreground">Pick from OneCart products</p>
           </div>
+          {addedNow > 0 && (
+            <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              {addedNow} added
+            </span>
+          )}
+        </div>
+        <div className="mx-auto max-w-lg px-4 pb-3">
+          <label className="relative block">
+            <span className="sr-only">Search OneCart products</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search atta, milk, soap…"
+              className="h-11 pl-9 pr-9"
+              autoComplete="off"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
+          {!searching && categories.length > 0 && (
+            <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={c === category}
+                  onClick={() => setCategory(c)}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                    c === category ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground",
+                  )}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 
-      <div className="max-w-lg mx-auto px-4 pt-6">
-        {(error || apiError) && (
-          <Card className="mb-4 border-destructive/50 bg-destructive/10">
-            <CardContent className="p-4">
-              <p className="text-sm text-destructive">{error || apiError}</p>
-            </CardContent>
-          </Card>
-        )}
-        
-        <Card className="mb-6">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg">
-              {editingItem ? "Update Item" : "Add New Items"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {editingItem ? (
-              <AddItemForm
-                onAdd={handleAddOrUpdate}
-                editingItem={editingItem}
-                onCancel={handleCancelEdit}
-              />
-            ) : (
-              <Tabs defaultValue="single" className="w-full">
-                <TabsList className="grid w-full mb-4 grid-cols-2">
-                  <TabsTrigger value="single">Add Single</TabsTrigger>
-                  <TabsTrigger value="import">Import</TabsTrigger>
-                </TabsList>
-                <TabsContent value="single">
-                  <AddItemForm
-                    onAdd={handleAddOrUpdate}
-                    editingItem={editingItem}
-                    onCancel={undefined}
-                  />
-                </TabsContent>
-                <TabsContent value="import">
-                  <ImportItems
-                    onImport={(list) =>
-                      addItems(list.map((i) => ({ ...i, buyQuantity: i.quantity > 0 ? i.quantity : null })))
-                    }
-                  />
-                </TabsContent>
-              </Tabs>
-            )}
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-lg px-4 pt-4">
+        {error && <p className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-        <Separator className="my-6" />
-
-        <section aria-label="Added items">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">
-              Added Items ({items.length})
-            </h2>
-            {items.length > 0 && <ViewToggle value={view} onChange={setView} />}
+        {loadError ? (
+          <p className="py-10 text-center text-sm text-destructive">{loadError}</p>
+        ) : !catalogue ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((k) => <div key={k} className="h-52 animate-pulse rounded-2xl bg-muted" />)}
           </div>
-
-          {items.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Package className="size-5" />
-                </EmptyMedia>
-                <EmptyTitle>No items yet</EmptyTitle>
-                <EmptyDescription>
-                  Add your first item using the form above.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : view === "grid" ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className={`flex flex-col rounded-2xl border bg-card p-2 shadow-sm ${
-                    editingItem?.id === item.id ? "ring-2 ring-primary" : ""
-                  } ${!item.inStock ? "border-yellow-200 bg-yellow-50/60" : "border-border/60"}`}
-                >
-                  <div className="relative">
-                    <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
-                    {!item.inStock && (
-                      <span className="absolute left-1.5 top-1.5 rounded-full border border-yellow-200 bg-yellow-100 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-800">
-                        {statusLabel(statusOf(item))}
+        ) : (
+          <>
+            {searching && (
+              <p className="mb-2 text-xs text-muted-foreground">
+                {shown.length === 0 ? `No OneCart product matches “${query.trim()}”.` : `Results for “${query.trim()}”`}
+              </p>
+            )}
+            <ul key={searching ? "search" : `cat-${category}`} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {shown.map((p, idx) => {
+                const have = atHome.has(p.id)
+                return (
+                  <li key={p.id} className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card p-2 shadow-sm">
+                    <ItemThumb
+                      productId={p.id}
+                      imageUrl={p.imageUrl}
+                      name={p.name}
+                      category={p.category}
+                      className="aspect-square h-auto w-full rounded-xl"
+                      eager={idx < 6}
+                    />
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm font-semibold leading-tight">{p.name}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {searching ? `${p.category} · ` : ""}Buy {formatQuantity(defaultBuy(p))} {p.unit}
+                      </p>
+                    </div>
+                    {have ? (
+                      <span className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                        <Check className="h-3.5 w-3.5" /> At home
                       </span>
-                    )}
-                  </div>
-                  <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-tight">{item.name}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {item.category}
-                  </p>
-                  <div className="mt-auto flex items-center gap-1 pt-2">
-                    {!item.productId && (
-                      <Button variant="outline" size="sm" className="h-8 flex-1 px-2" onClick={() => handleEdit(item)}>
-                        <Pencil className="h-3.5 w-3.5 mr-1" />
-                        Edit
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-auto h-9 border-primary/60 text-primary hover:bg-primary/5"
+                        disabled={busyId === p.id}
+                        onClick={() => add(p)}
+                        aria-label={`Add ${p.name}`}
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" /> Add
                       </Button>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 px-2 text-destructive hover:text-destructive hover:bg-destructive/10"
-                      onClick={() => setConfirmDelete(item)}
-                      aria-label={`Delete ${item.name}`}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+
+        {/* The family's own items: a last resort */}
+        <section className="mt-6 rounded-2xl border border-dashed border-border p-4">
+          <p className="text-center text-sm text-muted-foreground">Can't find it?</p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              type="button"
+              variant={own === "single" ? "default" : "outline"}
+              className="flex-1"
+              onClick={() => setOwn(own === "single" ? "none" : "single")}
+            >
+              <PenLine className="mr-1.5 h-4 w-4" /> Add your own item
+            </Button>
+            <Button
+              type="button"
+              variant={own === "paste" ? "default" : "outline"}
+              className="flex-1"
+              onClick={() => setOwn(own === "paste" ? "none" : "paste")}
+            >
+              <ClipboardList className="mr-1.5 h-4 w-4" /> Paste a list
+            </Button>
+          </div>
+          {own === "single" && (
+            <div className="mt-4">
+              <AddItemForm onAdd={ownAdd} onCancel={() => setOwn("none")} />
             </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {items.map((item) => (
-                <Card
-                  key={item.id}
-                  className={`transition-colors ${
-                    editingItem?.id === item.id ? "ring-2 ring-primary" : ""
-                  }`}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <ItemThumb productId={item.productId} name={item.name} category={item.category} />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate">{item.name}</p>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <Badge variant="outline" className="text-xs">
-                            {item.category}
-                          </Badge>
-                          {!item.inStock && (
-                            <Badge variant="outline" className="text-xs border-yellow-300 bg-yellow-50 text-yellow-800">
-                              {statusLabel(statusOf(item))}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 ml-4">
-                        {!item.productId && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEdit(item)}
-                          >
-                            <Pencil className="h-3.5 w-3.5 mr-1" />
-                            Edit
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => setConfirmDelete(item)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+          )}
+          {own === "paste" && (
+            <div className="mt-4">
+              <ImportItems
+                onImport={async (list) => {
+                  setError(null)
+                  try {
+                    await addItems(list.map((i) => ({ ...i, buyQuantity: i.quantity > 0 ? i.quantity : null })))
+                    setAddedNow((n) => n + list.length)
+                    setOwn("none")
+                  } catch (err) {
+                    setError(friendlyError(err, "Could not add the list"))
+                  }
+                }}
+              />
             </div>
           )}
         </section>
       </div>
 
-      <ItemSheet item={openItem} onClose={() => setOpenItemId(null)} />
-
-      <AlertDialog open={confirmDelete !== null} onOpenChange={(open) => !open && !isDeleting && setConfirmDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {confirmDelete?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              It will be removed for everyone in this home, along with its place in the cart and any regular schedule. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Keep it</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); void handleDelete() }}
-              disabled={isDeleting}
-              className="bg-destructive text-white hover:bg-destructive/90"
-            >
-              {isDeleting ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-lg gap-2">
+          <Button variant="outline" className="h-12" asChild>
+            <Link href="/my-items">Your items</Link>
+          </Button>
+          <Button className="h-12 flex-1" asChild>
+            <Link href="/">Done</Link>
+          </Button>
+        </div>
+      </div>
     </main>
   )
 }
