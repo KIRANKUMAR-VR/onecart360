@@ -26,13 +26,15 @@ function defaultBuy(p: CatalogueProduct): number {
 }
 
 export default function AddItemsPage() {
-  const { items, addItem, addItems } = useItems()
+  const { items, addItem, addItems, deleteItem } = useItems()
   const [catalogue, setCatalogue] = useState<CatalogueProduct[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const [busyId, setBusyId] = useState<string | null>(null)
   const [addedNow, setAddedNow] = useState(0)
+  // Products added on this visit can be taken back with one tap.
+  const [justAdded, setJustAdded] = useState<Set<string>>(new Set())
   const [own, setOwn] = useState<"none" | "single" | "paste">("none")
   const [error, setError] = useState<string | null>(null)
 
@@ -67,8 +69,29 @@ export default function AddItemsPage() {
       setBusyId(p.id)
       await addItem(p.name, 0, p.unit, p.category, p.id)
       setAddedNow((n) => n + 1)
+      setJustAdded((prev) => new Set(prev).add(p.id))
     } catch (err) {
       setError(friendlyError(err, `Could not add ${p.name}`))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const undoAdd = async (p: CatalogueProduct) => {
+    const item = items.find((i) => i.productId === p.id)
+    if (!item) return
+    setError(null)
+    try {
+      setBusyId(p.id)
+      await deleteItem(item.id)
+      setAddedNow((n) => Math.max(0, n - 1))
+      setJustAdded((prev) => {
+        const next = new Set(prev)
+        next.delete(p.id)
+        return next
+      })
+    } catch (err) {
+      setError(friendlyError(err, `Could not remove ${p.name}`))
     } finally {
       setBusyId(null)
     }
@@ -103,13 +126,33 @@ export default function AddItemsPage() {
           </Button>
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-semibold">Add items</h1>
-            <p className="text-sm text-muted-foreground">Pick from OneCart products</p>
+            <p className="truncate text-sm text-muted-foreground">
+              Pick from OneCart products
+              {addedNow > 0 && <span className="font-semibold text-primary"> · {addedNow} added</span>}
+            </p>
           </div>
-          {addedNow > 0 && (
-            <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              {addedNow} added
-            </span>
-          )}
+          <div className="flex shrink-0 gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant={own === "single" ? "default" : "outline"}
+              className="h-9 px-2.5 text-xs"
+              aria-expanded={own === "single"}
+              onClick={() => setOwn(own === "single" ? "none" : "single")}
+            >
+              <PenLine className="mr-1 h-3.5 w-3.5" /> Own item
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={own === "paste" ? "default" : "outline"}
+              className="h-9 px-2.5 text-xs"
+              aria-expanded={own === "paste"}
+              onClick={() => setOwn(own === "paste" ? "none" : "paste")}
+            >
+              <ClipboardList className="mr-1 h-3.5 w-3.5" /> Paste list
+            </Button>
+          </div>
         </div>
         <div className="mx-auto max-w-lg px-4 pb-3">
           <label className="relative block">
@@ -157,6 +200,34 @@ export default function AddItemsPage() {
       <div className="mx-auto max-w-lg px-4 pt-4">
         {error && <p className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
+        {/* The family's own items, when the product isn't in OneCart */}
+        {own !== "none" && (
+          <section className="mb-5 rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">{own === "single" ? "Add your own item" : "Paste a list"}</h2>
+              <button type="button" onClick={() => setOwn("none")} className="p-1 text-muted-foreground hover:text-foreground" aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {own === "single" ? (
+              <AddItemForm onAdd={ownAdd} onCancel={() => setOwn("none")} />
+            ) : (
+              <ImportItems
+                onImport={async (list) => {
+                  setError(null)
+                  try {
+                    await addItems(list.map((i) => ({ ...i, buyQuantity: i.quantity > 0 ? i.quantity : null })))
+                    setAddedNow((n) => n + list.length)
+                    setOwn("none")
+                  } catch (err) {
+                    setError(friendlyError(err, "Could not add the list"))
+                  }
+                }}
+              />
+            )}
+          </section>
+        )}
+
         {loadError ? (
           <p className="py-10 text-center text-sm text-destructive">{loadError}</p>
         ) : !catalogue ? (
@@ -167,7 +238,9 @@ export default function AddItemsPage() {
           <>
             {searching && (
               <p className="mb-2 text-xs text-muted-foreground">
-                {shown.length === 0 ? `No OneCart product matches “${query.trim()}”.` : `Results for “${query.trim()}”`}
+                {shown.length === 0
+                  ? `No OneCart product matches “${query.trim()}”. Tap “Own item” at the top to add it yourself.`
+                  : `Results for “${query.trim()}”`}
               </p>
             )}
             <ul key={searching ? "search" : `cat-${category}`} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -189,7 +262,20 @@ export default function AddItemsPage() {
                         {searching ? `${p.category} · ` : ""}Buy {formatQuantity(defaultBuy(p))} {p.unit}
                       </p>
                     </div>
-                    {have ? (
+                    {have && justAdded.has(p.id) ? (
+                      <button
+                        type="button"
+                        onClick={() => undoAdd(p)}
+                        disabled={busyId === p.id}
+                        aria-label={`Remove ${p.name} (added by mistake)`}
+                        className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-primary bg-primary text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Added
+                        <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-primary-foreground/20 px-1.5 py-0.5 text-[11px]">
+                          <X className="h-3 w-3" /> Remove
+                        </span>
+                      </button>
+                    ) : have ? (
                       <span className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-primary/10 text-xs font-semibold text-primary">
                         <Check className="h-3.5 w-3.5" /> At home
                       </span>
@@ -212,49 +298,6 @@ export default function AddItemsPage() {
           </>
         )}
 
-        {/* The family's own items: a last resort */}
-        <section className="mt-6 rounded-2xl border border-dashed border-border p-4">
-          <p className="text-center text-sm text-muted-foreground">Can't find it?</p>
-          <div className="mt-2 flex gap-2">
-            <Button
-              type="button"
-              variant={own === "single" ? "default" : "outline"}
-              className="flex-1"
-              onClick={() => setOwn(own === "single" ? "none" : "single")}
-            >
-              <PenLine className="mr-1.5 h-4 w-4" /> Add your own item
-            </Button>
-            <Button
-              type="button"
-              variant={own === "paste" ? "default" : "outline"}
-              className="flex-1"
-              onClick={() => setOwn(own === "paste" ? "none" : "paste")}
-            >
-              <ClipboardList className="mr-1.5 h-4 w-4" /> Paste a list
-            </Button>
-          </div>
-          {own === "single" && (
-            <div className="mt-4">
-              <AddItemForm onAdd={ownAdd} onCancel={() => setOwn("none")} />
-            </div>
-          )}
-          {own === "paste" && (
-            <div className="mt-4">
-              <ImportItems
-                onImport={async (list) => {
-                  setError(null)
-                  try {
-                    await addItems(list.map((i) => ({ ...i, buyQuantity: i.quantity > 0 ? i.quantity : null })))
-                    setAddedNow((n) => n + list.length)
-                    setOwn("none")
-                  } catch (err) {
-                    setError(friendlyError(err, "Could not add the list"))
-                  }
-                }}
-              />
-            </div>
-          )}
-        </section>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur">
