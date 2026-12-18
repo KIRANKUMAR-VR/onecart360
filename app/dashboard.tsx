@@ -107,8 +107,13 @@ function DashboardItemCard({
       <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(item)} aria-label={`Open ${item.name}`}>
         <span className="block truncate text-sm font-semibold">{item.name}</span>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {cartText ? <span className="font-medium text-primary">✓ {cartText}</span> : item.category}
-          {firstBrand && <span className="font-semibold text-primary"> · {firstBrand}</span>}
+          {cartText ? (
+            <span className="font-medium text-primary">✓ {cartText}</span>
+          ) : firstBrand ? (
+            <span className="font-semibold text-primary">{firstBrand}</span>
+          ) : (
+            item.category
+          )}
         </p>
         {(expText || regular) && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
