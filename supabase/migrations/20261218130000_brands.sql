@@ -179,4 +179,6 @@ create trigger item_brand_choices_touch
   for each row execute function public.touch_brand_choice();
 
 grant select, insert, update, delete on public.brands, public.product_brands, public.item_brand_choices to authenticated;
-revoke execute on function public.my_home_uses_brand(uuid), public.can_use_brand(uuid) from anon;
+revoke execute on function public.my_home_uses_brand(uuid), public.can_use_brand(uuid), public.count_brand_pick() from public, anon;
+revoke execute on function public.count_brand_pick() from authenticated;
+grant execute on function public.my_home_uses_brand(uuid), public.can_use_brand(uuid) to authenticated;
