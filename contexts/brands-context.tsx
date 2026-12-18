@@ -26,6 +26,8 @@ interface BrandsContextValue {
   choicesByItem: Map<string, BrandChoice[]>
   /** Brands for a OneCart product, most picked first. Cached per product. */
   productBrands: (productId: string) => Promise<Brand[]>
+  /** Brands of other products in the same category, most common first (not the product's own). */
+  relatedBrands: (productId: string) => Promise<Brand[]>
   /** All approved brands (for searching beyond the product's list). Loaded once. */
   allBrands: () => Promise<Brand[]>
   /** Replaces an item's choices (up to 3, in order). */
@@ -87,6 +89,36 @@ export function BrandsProvider({ children }: { children: ReactNode }) {
     return p
   }, [])
 
+  const relatedCache = useRef(new Map<string, Promise<Brand[]>>())
+  const relatedBrands = useCallback((productId: string) => {
+    const cached = relatedCache.current.get(productId)
+    if (cached) return cached
+    const p = (async () => {
+      const supabase = createClient()
+      const { data: prod, error: prodError } = await supabase.from("products").select("category_id").eq("id", productId).single()
+      if (prodError || !prod?.category_id) return []
+      const { data, error } = await supabase
+        .from("product_brands")
+        .select("product_id, brands(id, name, shop_only, status), products!inner(category_id)")
+        .eq("products.category_id", prod.category_id)
+        .limit(5000)
+      if (error) throw error
+      const count = new Map<string, { brand: Brand; n: number }>()
+      for (const r of (data ?? []) as unknown as { product_id: string; brands: BrandRow | null }[]) {
+        if (!r.brands || r.product_id === productId) continue
+        const hit = count.get(r.brands.id)
+        if (hit) hit.n += 1
+        else count.set(r.brands.id, { brand: toBrand(r.brands), n: 1 })
+      }
+      return Array.from(count.values())
+        .sort((a, b) => b.n - a.n || a.brand.name.localeCompare(b.brand.name))
+        .map((x) => x.brand)
+    })()
+    p.catch(() => relatedCache.current.delete(productId))
+    relatedCache.current.set(productId, p)
+    return p
+  }, [])
+
   const allBrands = useCallback(() => {
     if (allCache.current) return allCache.current
     const p = (async () => {
@@ -144,8 +176,8 @@ export function BrandsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ choicesByItem, productBrands, allBrands, saveChoices, addOwnBrand }),
-    [choicesByItem, productBrands, allBrands, saveChoices, addOwnBrand],
+    () => ({ choicesByItem, productBrands, relatedBrands, allBrands, saveChoices, addOwnBrand }),
+    [choicesByItem, productBrands, relatedBrands, allBrands, saveChoices, addOwnBrand],
   )
   return <BrandsContext.Provider value={value}>{children}</BrandsContext.Provider>
 }

@@ -27,8 +27,9 @@ export interface BrandTarget {
  * Each choice can have a shop ("Any shop" fits everywhere).
  */
 export function BrandPanel({ target, onClose }: { target: BrandTarget | null; onClose: () => void }) {
-  const { choicesByItem, productBrands, allBrands, saveChoices, addOwnBrand } = useBrands()
+  const { choicesByItem, productBrands, relatedBrands, allBrands, saveChoices, addOwnBrand } = useBrands()
   const [list, setList] = useState<Brand[] | null>(null)
+  const [related, setRelated] = useState<Brand[]>([])
   const [everyBrand, setEveryBrand] = useState<Brand[]>([])
   const [picks, setPicks] = useState<Pick[]>([])
   const [query, setQuery] = useState("")
@@ -44,21 +45,27 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
     setShowAll(false)
     setError(null)
     setList(null)
+    setRelated([])
     if (target.productId) {
       productBrands(target.productId)
         .then(setList)
         .catch(() => setList([]))
+      relatedBrands(target.productId)
+        .then(setRelated)
+        .catch(() => setRelated([]))
     } else {
+      // The family's own item has no list of its own: show every brand to pick from.
       setList([])
+      setShowAll(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId])
 
-  // Search also looks beyond this product's list.
+  // Searching, or "All brands A–Z", needs the full list.
   useEffect(() => {
-    if (!target || !query.trim() || everyBrand.length) return
+    if (!target || (!query.trim() && !showAll) || everyBrand.length) return
     allBrands().then(setEveryBrand).catch(() => undefined)
-  }, [query, target, everyBrand.length, allBrands])
+  }, [query, showAll, target, everyBrand.length, allBrands])
 
   const listRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -68,14 +75,23 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
   }, [query])
 
   const q = query.trim().toLowerCase()
-  const shown = useMemo(() => {
+  // Brands to scroll and tap, no typing needed: this product's, then the rest of its
+  // category, then (on request) every brand A–Z. Typing only narrows the list.
+  const sections = useMemo(() => {
     const own = list ?? []
-    if (!q) return showAll ? own : own.slice(0, 8)
-    const ids = new Set(own.map((b) => b.id))
-    const fromProduct = own.filter((b) => b.name.toLowerCase().includes(q))
-    const others = everyBrand.filter((b) => !ids.has(b.id) && b.name.toLowerCase().includes(q)).slice(0, 12)
-    return [...fromProduct, ...others]
-  }, [list, everyBrand, q, showAll])
+    const seen = new Set(own.map((b) => b.id))
+    const more = related.filter((b) => !seen.has(b.id))
+    more.forEach((b) => seen.add(b.id))
+    const rest = showAll ? everyBrand.filter((b) => !seen.has(b.id)) : []
+    const match = (b: Brand) => !q || b.name.toLowerCase().includes(q)
+    const restMatches = q ? everyBrand.filter((b) => !seen.has(b.id) && match(b)) : rest
+    return [
+      { key: "own", title: target?.productId ? `For ${target.itemName}` : "", brands: own.filter(match) },
+      { key: "related", title: "More in this category", brands: more.filter(match) },
+      { key: "all", title: q ? "Other brands" : "All brands A–Z", brands: restMatches },
+    ].filter((sec) => sec.brands.length > 0)
+  }, [list, related, everyBrand, q, showAll, target?.productId, target?.itemName])
+  const shown = sections.flatMap((sec) => sec.brands)
   const exact = shown.some((b) => b.name.toLowerCase() === q) || picks.some((p) => p.brand.name.toLowerCase() === q)
 
   if (!target) return null
@@ -182,12 +198,14 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
             )}
 
             <section>
-              {!q && <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{target.productId ? "Most picked" : "Your item"}</p>}
               {list === null ? (
                 <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  {shown.map((b) => {
+                  {sections.map((sec, i) => (
+                  <div key={sec.key} className="flex flex-col gap-1.5">
+                  {sec.title && <p className={cn("mb-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground", i > 0 && "mt-3")}>{sec.title}</p>}
+                  {sec.brands.map((b) => {
                     const r = rankOf(b)
                     const on = r >= 0
                     return (
@@ -211,11 +229,13 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
                       </button>
                     )
                   })}
-                  {!q && !showAll && (list?.length ?? 0) > 8 && (
-                    <Button variant="ghost" size="sm" onClick={() => setShowAll(true)} className="text-primary">Show all {list?.length} brands</Button>
+                  </div>
+                  ))}
+                  {!q && !showAll && (
+                    <Button variant="outline" onClick={() => setShowAll(true)} className="mt-1 h-11 text-primary">See all brands A–Z</Button>
                   )}
-                  {!q && list?.length === 0 && (
-                    <p className="py-2 text-sm text-muted-foreground">No brands listed for this item yet.</p>
+                  {showAll && !q && everyBrand.length === 0 && (
+                    <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
                   )}
                   {!q && (
                     <>
