@@ -29,24 +29,23 @@ function n(v: unknown): string {
 function describe(r: Row): { icon: typeof Plus; text: string; tone: string } {
   const d = r.details ?? {}
   const name = typeof d.name === "string" ? d.name : "an item"
-  const unit = typeof d.unit === "string" ? d.unit : ""
   switch (r.action) {
     case "item_added":
       return { icon: PackagePlus, text: `added ${name} to the home`, tone: "bg-emerald-50 text-emerald-700" }
     case "item_removed":
       return { icon: PackageX, text: `deleted ${name}`, tone: "bg-red-50 text-red-700" }
-    case "quantity_changed": {
-      const used = Number(d.delta) < 0
-      return {
-        icon: used ? Minus : Plus,
-        text: `${used ? "used" : "added"} ${n(d.delta)} ${unit} of ${name} (now ${n(d.quantity)} ${unit})`,
-        tone: used ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700",
-      }
+    case "status_set": {
+      const to = d.to === "out" ? "Over" : d.to === "low" ? "Low" : "Have"
+      const tone =
+        d.to === "out" ? "bg-red-50 text-red-700" : d.to === "low" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
+      return { icon: d.to === "have" ? Check : Minus, text: `marked ${name} ${to}`, tone }
     }
+    // Older entries, from before Have · Low · Over.
+    case "quantity_changed":
     case "quantity_set":
-      return { icon: Pencil, text: `changed ${name} from ${n(d.from)} to ${n(d.to)} ${unit}`, tone: "bg-sky-50 text-sky-700" }
+      return { icon: Pencil, text: `updated ${name}`, tone: "bg-sky-50 text-sky-700" }
     case "cart_added":
-      return { icon: ShoppingCart, text: `put ${n(d.quantity)} ${unit} of ${name} in the cart`, tone: "bg-primary/10 text-primary" }
+      return { icon: ShoppingCart, text: `put ${name} in the cart`, tone: "bg-primary/10 text-primary" }
     case "cart_removed":
       return { icon: X, text: `took ${name} out of the cart`, tone: "bg-muted text-muted-foreground" }
     case "cart_bought": {
@@ -68,7 +67,7 @@ function describe(r: Row): { icon: typeof Plus; text: string; tone: string } {
     case "order_accepted":
       return { icon: Store, text: `approved ${typeof d.store === "string" ? d.store : "a store"}'s reply · ₹${n(d.total)}`, tone: "bg-emerald-50 text-emerald-700" }
     case "order_received":
-      return { icon: PackagePlus, text: `received the order from ${typeof d.store === "string" ? d.store : "a store"} and added it to stock`, tone: "bg-emerald-50 text-emerald-700" }
+      return { icon: PackagePlus, text: `received the order from ${typeof d.store === "string" ? d.store : "a store"}`, tone: "bg-emerald-50 text-emerald-700" }
     case "order_paid":
       return { icon: Check, text: `paid ${typeof d.store === "string" ? d.store : "the store"} ₹${n(d.total)} by ${d.method === "upi" ? "UPI" : "cash"}`, tone: "bg-emerald-50 text-emerald-700" }
     case "member_joined":
@@ -87,8 +86,8 @@ const GROUPABLE: Record<string, { verb: string; icon: typeof Plus; tone: string 
   item_removed: { verb: "deleted", icon: PackageX, tone: "bg-red-50 text-red-700" },
   cart_added: { verb: "put in the cart", icon: ShoppingCart, tone: "bg-primary/10 text-primary" },
   cart_removed: { verb: "took out of the cart", icon: X, tone: "bg-muted text-muted-foreground" },
-  quantity_changed: { verb: "updated the stock of", icon: Pencil, tone: "bg-sky-50 text-sky-700" },
-  quantity_set: { verb: "updated the stock of", icon: Pencil, tone: "bg-sky-50 text-sky-700" },
+  quantity_changed: { verb: "updated", icon: Pencil, tone: "bg-sky-50 text-sky-700" },
+  quantity_set: { verb: "updated", icon: Pencil, tone: "bg-sky-50 text-sky-700" },
 }
 const GROUP_WINDOW_MS = 10 * 60 * 1000
 
