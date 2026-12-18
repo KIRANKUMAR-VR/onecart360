@@ -50,7 +50,7 @@ export async function removeItemPhotoFiles(itemId: string) {
   if (paths.length) await supabase.storage.from(BUCKET).remove(paths)
 }
 
-/** Item sheet › the family's own photos of this item, seen only by people in the home. */
+/** Item sheet › custom photos of this item, seen only by people in the home. */
 export function ItemPhotos({ homeId, itemId, itemName }: { homeId: string; itemId: string; itemName: string }) {
   const input = useRef<HTMLInputElement>(null)
   const urls = useRef<string[]>([])
@@ -158,7 +158,7 @@ export function ItemPhotos({ homeId, itemId, itemName }: { homeId: string; itemI
     <section className="rounded-xl border border-border/70 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold">Your photos</p>
+          <p className="text-sm font-semibold">Custom photos</p>
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
             <Lock className="h-3 w-3 shrink-0" /> Only people in this home can see these.
           </p>

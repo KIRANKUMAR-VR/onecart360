@@ -217,7 +217,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
             </section>
             )}
 
-            {/* The family's own photos (private to this home) */}
+            {/* Custom photos (private to this home) */}
             {currentHome && <ItemPhotos homeId={currentHome.id} itemId={item.id} itemName={item.name} />}
 
             {/* What is at home */}
