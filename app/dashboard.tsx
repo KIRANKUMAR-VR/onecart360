@@ -22,6 +22,7 @@ import { useHome } from "@/contexts/home-context"
 import { expiryLabel, expiryState, formatQuantity, statusLabel, type StockStatus } from "@/lib/catalogue"
 import { DashboardMenu } from "@/components/dashboard-menu"
 import { ItemSheet } from "@/components/item-sheet"
+import { BrandPanel, BrandTag, type BrandTarget } from "@/components/brand-panel"
 import { ModeSwitch } from "@/components/mode-switch"
 import { OrderRepliesBanner } from "@/components/order-replies-banner"
 import { Button } from "@/components/ui/button"
@@ -51,6 +52,7 @@ function DashboardItemCard({
   regular,
   onStatus,
   onOpen,
+  onBrand,
   view = "list",
 }: {
   item: PantryItemData
@@ -59,6 +61,7 @@ function DashboardItemCard({
   view?: ViewMode
   onStatus: (item: PantryItemData, status: StockStatus) => void
   onOpen: (item: PantryItemData) => void
+  onBrand: (item: PantryItemData) => void
 }) {
   const status = statusOf(item)
   const exp = expiryState(item.expiryDate, item.stockedAt)
@@ -74,7 +77,8 @@ function DashboardItemCard({
           ? { text: "Regular", cls: "bg-sky-50 text-sky-700 border-sky-200" }
           : null
     return (
-      <div className="flex flex-col rounded-2xl border border-border/50 bg-card p-2 shadow-sm">
+      <div className="relative flex flex-col rounded-2xl border border-border/50 bg-card p-2 shadow-sm">
+        <BrandTag itemId={item.id} itemName={item.name} onOpen={() => onBrand(item)} compact className="absolute right-3 top-3 z-[1] bg-card/95 shadow-sm" />
         <button className="relative text-left" onClick={() => onOpen(item)} aria-label={`Open ${item.name}`}>
           <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
           {badge && (
@@ -123,6 +127,7 @@ function DashboardItemCard({
           </div>
         )}
       </button>
+      <BrandTag itemId={item.id} itemName={item.name} onOpen={() => onBrand(item)} compact />
       <StatusPicker value={status} onChange={(s) => onStatus(item, s)} itemName={item.name} />
     </div>
   )
@@ -174,6 +179,8 @@ export default function Dashboard() {
   const [stockOutOpen, setStockOutOpen] = useState(true)
   const [openItemId, setOpenItemId] = useState<string | null>(null)
   const openItem = openItemId ? items.find(i => i.id === openItemId) ?? null : null
+  const [brandTarget, setBrandTarget] = useState<BrandTarget | null>(null)
+  const openBrands = (i: PantryItemData) => setBrandTarget({ itemId: i.id, itemName: i.name, productId: i.productId ?? null })
   const [search, setSearch] = useState("")
   const [view, setView] = useViewMode("home", "list")
   const [filter, setFilter] = useState<FilterType>("all")
@@ -463,6 +470,7 @@ export default function Dashboard() {
                         regular={recurringByItem.has(item.id)}
                         onStatus={changeStatus}
                         onOpen={(i) => setOpenItemId(i.id)}
+                        onBrand={openBrands}
                         view={view}
                       />
                     ))}
@@ -499,6 +507,7 @@ export default function Dashboard() {
                         regular={recurringByItem.has(item.id)}
                         onStatus={changeStatus}
                         onOpen={(i) => setOpenItemId(i.id)}
+                        onBrand={openBrands}
                         view={view}
                       />
                     ))}
@@ -543,6 +552,7 @@ export default function Dashboard() {
 
       {/* ── Item details ── */}
       <ItemSheet item={openItem} onClose={() => setOpenItemId(null)} />
+      <BrandPanel target={brandTarget} onClose={() => setBrandTarget(null)} />
     </main>
   )
 }

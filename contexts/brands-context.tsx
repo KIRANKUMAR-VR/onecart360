@@ -1,0 +1,157 @@
+"use client"
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { createClient } from "@/lib/supabase/client"
+import { useHome } from "@/contexts/home-context"
+
+/** Where a brand choice is bought. null = any shop. */
+export const SHOPS = ["BigBasket", "Zepto", "Blinkit", "Amazon", "Local store"] as const
+
+export interface Brand {
+  id: string
+  name: string
+  /** Sold by one shop only, e.g. BB Royal → BigBasket. */
+  shopOnly: string | null
+  status: "approved" | "pending" | "rejected"
+}
+
+export interface BrandChoice {
+  choice: number
+  brand: Brand
+  shop: string | null
+}
+
+interface BrandsContextValue {
+  /** The home's choices per item, ranked 1–3. */
+  choicesByItem: Map<string, BrandChoice[]>
+  /** Brands for a OneCart product, most picked first. Cached per product. */
+  productBrands: (productId: string) => Promise<Brand[]>
+  /** All approved brands (for searching beyond the product's list). Loaded once. */
+  allBrands: () => Promise<Brand[]>
+  /** Replaces an item's choices (up to 3, in order). */
+  saveChoices: (itemId: string, picks: { brandId: string; shop: string | null }[]) => Promise<void>
+  /** Finds a brand by name, or adds it as waiting for approval. */
+  addOwnBrand: (name: string) => Promise<Brand>
+}
+
+const BrandsContext = createContext<BrandsContextValue | null>(null)
+
+type BrandRow = { id: string; name: string; shop_only: string | null; status: Brand["status"] }
+const toBrand = (r: BrandRow): Brand => ({ id: r.id, name: r.name, shopOnly: r.shop_only, status: r.status })
+
+export function BrandsProvider({ children }: { children: ReactNode }) {
+  const { currentHome } = useHome()
+  const homeId = currentHome?.id ?? null
+  const [choicesByItem, setChoicesByItem] = useState<Map<string, BrandChoice[]>>(new Map())
+  const productCache = useRef(new Map<string, Promise<Brand[]>>())
+  const allCache = useRef<Promise<Brand[]> | null>(null)
+
+  const load = useCallback(async () => {
+    if (!homeId) return setChoicesByItem(new Map())
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("item_brand_choices")
+      .select("item_id, choice, shop, brands(id, name, shop_only, status), inventory_items!inner(home_id)")
+      .eq("inventory_items.home_id", homeId)
+      .order("choice")
+    if (error) return // brands are extra; the rest of the app works without them
+    const map = new Map<string, BrandChoice[]>()
+    for (const row of (data ?? []) as unknown as { item_id: string; choice: number; shop: string | null; brands: BrandRow | null }[]) {
+      if (!row.brands) continue
+      const list = map.get(row.item_id) ?? []
+      list.push({ choice: row.choice, shop: row.shop, brand: toBrand(row.brands) })
+      map.set(row.item_id, list)
+    }
+    setChoicesByItem(map)
+  }, [homeId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const productBrands = useCallback((productId: string) => {
+    const cached = productCache.current.get(productId)
+    if (cached) return cached
+    const p = (async () => {
+      const { data, error } = await createClient()
+        .from("product_brands")
+        .select("rank, pick_count, brands(id, name, shop_only, status)")
+        .eq("product_id", productId)
+        .order("pick_count", { ascending: false })
+        .order("rank")
+      if (error) throw error
+      return ((data ?? []) as unknown as { brands: BrandRow | null }[]).flatMap((r) => (r.brands ? [toBrand(r.brands)] : []))
+    })()
+    p.catch(() => productCache.current.delete(productId))
+    productCache.current.set(productId, p)
+    return p
+  }, [])
+
+  const allBrands = useCallback(() => {
+    if (allCache.current) return allCache.current
+    const p = (async () => {
+      const { data, error } = await createClient()
+        .from("brands")
+        .select("id, name, shop_only, status")
+        .eq("status", "approved")
+        .order("name")
+        .limit(5000)
+      if (error) throw error
+      return ((data ?? []) as BrandRow[]).map(toBrand)
+    })()
+    p.catch(() => (allCache.current = null))
+    allCache.current = p
+    return p
+  }, [])
+
+  const saveChoices = useCallback(
+    async (itemId: string, picks: { brandId: string; shop: string | null }[]) => {
+      const supabase = createClient()
+      const { error: delError } = await supabase.from("item_brand_choices").delete().eq("item_id", itemId)
+      if (delError) throw delError
+      if (picks.length) {
+        const { error } = await supabase
+          .from("item_brand_choices")
+          .insert(picks.slice(0, 3).map((p, i) => ({ item_id: itemId, choice: i + 1, brand_id: p.brandId, shop: p.shop })))
+        if (error) throw error
+      }
+      await load()
+    },
+    [load],
+  )
+
+  const addOwnBrand = useCallback(async (raw: string) => {
+    const name = raw.trim().replace(/\s+/g, " ").slice(0, 80)
+    if (!name) throw new Error("Type the brand name.")
+    const supabase = createClient()
+    // Already there (approved, or one this person added before)?
+    const { data: found } = await supabase
+      .from("brands")
+      .select("id, name, shop_only, status")
+      .ilike("name", name.replace(/[%_\\]/g, (c) => `\\${c}`))
+      .limit(1)
+    if (found && found.length) return toBrand(found[0] as BrandRow)
+    const { data, error } = await supabase
+      .from("brands")
+      .insert({ name, status: "pending" })
+      .select("id, name, shop_only, status")
+      .single()
+    if (error) {
+      if (error.code === "23505") throw new Error(`“${name}” is already waiting for approval from someone else. Pick another for now.`)
+      throw error
+    }
+    return toBrand(data as BrandRow)
+  }, [])
+
+  const value = useMemo(
+    () => ({ choicesByItem, productBrands, allBrands, saveChoices, addOwnBrand }),
+    [choicesByItem, productBrands, allBrands, saveChoices, addOwnBrand],
+  )
+  return <BrandsContext.Provider value={value}>{children}</BrandsContext.Provider>
+}
+
+export function useBrands() {
+  const ctx = useContext(BrandsContext)
+  if (!ctx) throw new Error("useBrands must be used within a BrandsProvider")
+  return ctx
+}
