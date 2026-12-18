@@ -257,8 +257,8 @@ export default function AddItemsPage() {
                   <BrandTag
                     itemId={homeItem.id}
                     itemName={p.name}
-                    compact
-                    className="h-9"
+                    iconOnly
+                    className="h-9 w-9"
                     onOpen={() => setBrandTarget({ itemId: homeItem.id, itemName: p.name, productId: p.id })}
                   />
                 )
