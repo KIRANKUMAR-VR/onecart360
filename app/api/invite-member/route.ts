@@ -7,7 +7,6 @@ import { mailConfigured, sendMail } from "@/lib/mailer"
 // create_invite runs on the caller's own session, so only the home owner can
 // invite, and only to the email they registered for that member.
 
-const MAX_PER_HOUR = 5
 const SITE = "https://www.onecart360.com"
 
 const esc = (s: string) =>
@@ -34,7 +33,8 @@ export async function POST(request: NextRequest) {
     .select("id", { count: "exact", head: true })
     .eq("member_id", memberId)
     .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString())
-  if ((count ?? 0) >= MAX_PER_HOUR) {
+  const { data: perHour } = await admin.rpc("setting_int", { p_key: "invite_emails_per_hour", p_default: 5, p_min: 1, p_max: 50 })
+  if ((count ?? 0) >= (typeof perHour === "number" ? perHour : 5)) {
     return NextResponse.json({ error: "Too many invites for this member. Try again in an hour." }, { status: 429 })
   }
 

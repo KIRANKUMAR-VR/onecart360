@@ -14,6 +14,7 @@ import { isNetworkError, messageOf } from "@/lib/orders"
 import { notifyOrder } from "@/lib/notify"
 import { cn } from "@/lib/utils"
 import { ItemThumb } from "@/components/item-thumb"
+import { useAppSettings } from "@/lib/app-settings"
 
 interface NearStore {
   id: string
@@ -26,12 +27,14 @@ interface NearStore {
   accepting_orders: boolean
 }
 
-const MAX_STORES = 3
 
 export default function SendToStoresPage() {
   const router = useRouter()
   const { currentHome, canPlaceOrders } = useHome()
   const { cart, items, isOnline } = useItems()
+  const settings = useAppSettings()
+  const MAX_STORES = settings.store_max_per_send
+  const openDays = settings.store_request_days
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const homeId = currentHome?.id ?? null
   const [only, setOnly] = useState<Set<string> | null>(null)
@@ -59,7 +62,7 @@ export default function SendToStoresPage() {
     // Start with the family's usual stores ticked.
     setChosen(new Set(list.filter((s) => s.saved && s.accepting_orders).slice(0, MAX_STORES).map((s) => s.id)))
     setLoading(false)
-  }, [homeId])
+  }, [homeId, MAX_STORES])
 
   useEffect(() => {
     void load()
@@ -150,7 +153,7 @@ export default function SendToStoresPage() {
                 {lines.length > 8 && <li>and {lines.length - 8} more</li>}
               </ul>
               <p className="text-xs text-muted-foreground">
-                Stores see only these items. Your address and phone go to a store only after you approve its reply. Requests stay open for 3 days.
+                Stores see only these items. Your address and phone go to a store only after you approve its reply. Requests stay open for {openDays} day{openDays === 1 ? "" : "s"}.
               </p>
             </Card>
 

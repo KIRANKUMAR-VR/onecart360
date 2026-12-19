@@ -18,6 +18,9 @@ import { AdminSwitches } from "@/components/admin-switches"
 import { AdminStoreLeads } from "@/components/admin-store-leads"
 import { AdminProductImage } from "@/components/admin-product-image"
 import { AdminSuggestions } from "@/components/admin-suggestions"
+import { AdminPaymentFlags } from "@/components/admin-payment-flags"
+import { AdminSettings } from "@/components/admin-settings"
+import { AdminOverview } from "@/components/admin-overview"
 import { friendlyError } from "@/lib/offline"
 
 const FREQUENCIES = [
@@ -205,7 +208,7 @@ export default function AdminPage() {
           </Button>
           <div>
             <h1 className="text-xl font-semibold">Admin</h1>
-            <p className="text-sm text-muted-foreground">Products, stores and switches</p>
+            <p className="text-sm text-muted-foreground">Overview, products, stores and settings</p>
           </div>
         </div>
       </header>
@@ -214,20 +217,31 @@ export default function AdminPage() {
         {error && <p className="text-sm text-destructive bg-destructive/10 border border-destructive/40 rounded-md p-3">{error}</p>}
         {message && <p className="text-sm text-primary bg-primary/10 border border-primary/30 rounded-md p-3">{message}</p>}
 
-        <Tabs defaultValue="products">
-          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:grid sm:grid-cols-5">
+        <Tabs defaultValue="overview">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:grid sm:grid-cols-7">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="add">Add</TabsTrigger>
             <TabsTrigger value="requests">Suggested</TabsTrigger>
             <TabsTrigger value="stores">Stores</TabsTrigger>
             <TabsTrigger value="switches">Switches</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="overview" className="pt-3">
+            <AdminOverview />
+          </TabsContent>
+
+          <TabsContent value="settings" className="pt-3">
+            <AdminSettings />
+          </TabsContent>
 
           <TabsContent value="switches" className="pt-3">
             <AdminSwitches />
           </TabsContent>
 
           <TabsContent value="stores" className="flex flex-col gap-8 pt-3">
+            <AdminPaymentFlags />
             <AdminStores />
             <AdminStoreLeads />
           </TabsContent>

@@ -18,6 +18,7 @@ interface OrderRow {
   store_id: string
   status: string
   sent_at: string
+  expires_at: string
   quoted_at: string | null
   accepted_at: string | null
   closed_at: string | null
@@ -34,6 +35,10 @@ interface OrderRow {
 
 const FRESH_MS = 10 * 60 * 1000
 const fresh = (iso: string | null) => Boolean(iso && Date.now() - new Date(iso).getTime() < FRESH_MS)
+const daysLeft = (from: string, to: string) => {
+  const d = Math.max(1, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86_400_000))
+  return `${d} day${d === 1 ? "" : "s"}`
+}
 const ref = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase()
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
 
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
   const caller = auth.user?.id
   if (!caller) return NextResponse.json({ error: "Sign in" }, { status: 401 })
 
-  const cols = "id, batch_id, home_id, store_id, status, sent_at, quoted_at, accepted_at, closed_at, delivery_status, out_for_delivery_at, delivered_at, received_at, paid_at, paid_method, items_total, delivery_charge, store_order_lines(id)"
+  const cols = "id, batch_id, home_id, store_id, status, sent_at, expires_at, quoted_at, accepted_at, closed_at, delivery_status, out_for_delivery_at, delivered_at, received_at, paid_at, paid_method, items_total, delivery_charge, store_order_lines(id)"
   const { data, error } = event === "order_sent"
     ? await supabase.from("store_orders").select(cols).eq("batch_id", id)
     : await supabase.from("store_orders").select(cols).eq("id", id)
@@ -82,7 +87,7 @@ export async function POST(request: NextRequest) {
     if (event === "order_sent" && o.status === "sent" && fresh(o.sent_at)) {
       sends.push({
         users: [store.owner_id],
-        message: { title: "New shopping list", body: `${lines} item${lines === 1 ? "" : "s"} from a family near you. Reply with prices within 3 days.`, url: `/store/orders/${o.id}`, tag: `order-${o.id}` },
+        message: { title: "New shopping list", body: `${lines} item${lines === 1 ? "" : "s"} from a family near you. Reply with prices within ${daysLeft(o.sent_at, o.expires_at)}.`, url: `/store/orders/${o.id}`, tag: `order-${o.id}` },
       })
     } else if (event === "order_quoted" && o.status === "quoted" && fresh(o.quoted_at)) {
       sends.push({
