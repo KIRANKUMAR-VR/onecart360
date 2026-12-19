@@ -18,6 +18,7 @@ import { AdminSwitches } from "@/components/admin-switches"
 import { AdminStoreLeads } from "@/components/admin-store-leads"
 import { AdminProductImage } from "@/components/admin-product-image"
 import { AdminSuggestions } from "@/components/admin-suggestions"
+import { AdminPaymentFlags } from "@/components/admin-payment-flags"
 import { friendlyError } from "@/lib/offline"
 
 const FREQUENCIES = [
@@ -228,6 +229,7 @@ export default function AdminPage() {
           </TabsContent>
 
           <TabsContent value="stores" className="flex flex-col gap-8 pt-3">
+            <AdminPaymentFlags />
             <AdminStores />
             <AdminStoreLeads />
           </TabsContent>
