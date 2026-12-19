@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { CalendarClock, Minus, Plus, Repeat, ShoppingCart, Trash2 } from "lucide-react"
+import { CalendarClock, ChevronRight, Minus, Plus, Repeat, ShoppingCart, Tag, Trash2 } from "lucide-react"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
 import { useHome } from "@/contexts/home-context"
 import { ItemPhotos, removeItemPhotoFiles } from "@/components/item-photos"
+import { BrandPanel } from "@/components/brand-panel"
+import { useBrands } from "@/contexts/brands-context"
 
 function parseNum(v: string): number | null {
   if (v.trim() === "") return null
@@ -36,6 +38,8 @@ function formatDate(d: string): string {
 export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onClose: () => void }) {
   const { cartByItem, recurringByItem, categories, setStatus, updateItem, saveItemSettings, saveRecurring, addToCart, deleteItem } = useItems()
   const { currentHome } = useHome()
+  const { choicesByItem } = useBrands()
+  const [brandsOpen, setBrandsOpen] = useState(false)
   const rule = item ? recurringByItem.get(item.id) : undefined
   const cartLine = item ? cartByItem.get(item.id) : undefined
 
@@ -72,6 +76,7 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
     setPausedUntil(rule?.pausedUntil ?? "")
     setError(null)
     setConfirmDelete(false)
+    setBrandsOpen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id])
 
@@ -215,6 +220,41 @@ export function ItemSheet({ item, onClose }: { item: PantryItemData | null; onCl
                 </Select>
               </div>
             </section>
+            )}
+
+            {/* Brand: only the first choice shows here; all three are in the panel */}
+            {(() => {
+              const choices = choicesByItem.get(item.id) ?? []
+              const first = choices[0]
+              return (
+                <button
+                  type="button"
+                  onClick={() => setBrandsOpen(true)}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3 text-left hover:bg-muted/40"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Tag className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="text-sm font-semibold">Brand</span>
+                  </span>
+                  <span className="flex min-w-0 items-center gap-1 text-sm">
+                    {first ? (
+                      <span className="truncate font-semibold text-primary">
+                        {first.brand.name}
+                        {first.shop && <span className="font-normal text-muted-foreground"> · {first.shop}</span>}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Choose</span>
+                    )}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </span>
+                </button>
+              )
+            })()}
+            {brandsOpen && (
+              <BrandPanel
+                target={{ itemId: item.id, itemName: item.name, productId: item.productId ?? null }}
+                onClose={() => setBrandsOpen(false)}
+              />
             )}
 
             {/* Custom photos (private to this home) */}

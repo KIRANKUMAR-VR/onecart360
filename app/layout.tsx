@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { ItemsProvider } from '@/contexts/items-context'
+import { BrandsProvider } from '@/contexts/brands-context'
 import { HomeProvider } from '@/contexts/home-context'
 import { OfflineBanner } from '@/components/offline-banner'
 import { ServiceWorker } from '@/components/service-worker'
@@ -70,9 +71,11 @@ export default function RootLayout({
         </Script>
         <HomeProvider>
           <ItemsProvider>
-            <UpdatePrompt />
-            <OfflineBanner />
-            {children}
+            <BrandsProvider>
+              <UpdatePrompt />
+              <OfflineBanner />
+              {children}
+            </BrandsProvider>
           </ItemsProvider>
           <ServiceWorker />
           <InstallPrompt />

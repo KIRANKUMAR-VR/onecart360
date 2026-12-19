@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeft, Check, ClipboardList, PenLine, Plus, Search, X } from "lucide-react"
 import { useItems } from "@/contexts/items-context"
 import { ItemThumb } from "@/components/item-thumb"
+import { BrandPanel, BrandTag, type BrandTarget } from "@/components/brand-panel"
 import { AddItemForm } from "@/components/add-item-form"
 import { ImportItems } from "@/components/import-items"
 import { Button } from "@/components/ui/button"
@@ -37,6 +38,7 @@ export default function AddItemsPage() {
   const [justAdded, setJustAdded] = useState<Set<string>>(new Set())
   const [own, setOwn] = useState<"none" | "single" | "paste">("none")
   const [error, setError] = useState<string | null>(null)
+  const [brandTarget, setBrandTarget] = useState<BrandTarget | null>(null)
 
   useEffect(() => {
     loadCatalogue()
@@ -49,6 +51,10 @@ export default function AddItemsPage() {
 
   const atHome = useMemo(
     () => new Set(items.flatMap((i) => (i.productId ? [i.productId] : []))),
+    [items],
+  )
+  const itemByProduct = useMemo(
+    () => new Map(items.flatMap((i) => (i.productId ? [[i.productId, i] as const] : []))),
     [items],
   )
   const categories = useMemo(
@@ -246,6 +252,16 @@ export default function AddItemsPage() {
             <ul key={searching ? "search" : `cat-${category}`} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {shown.map((p, idx) => {
                 const have = atHome.has(p.id)
+                const homeItem = itemByProduct.get(p.id)
+                const brandTag = homeItem && (
+                  <BrandTag
+                    itemId={homeItem.id}
+                    itemName={p.name}
+                    iconOnly
+                    className="h-9 w-9"
+                    onOpen={() => setBrandTarget({ itemId: homeItem.id, itemName: p.name, productId: p.id })}
+                  />
+                )
                 return (
                   <li key={p.id} className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card p-2 shadow-sm">
                     <ItemThumb
@@ -263,22 +279,28 @@ export default function AddItemsPage() {
                       </p>
                     </div>
                     {have && justAdded.has(p.id) ? (
+                      <div className="mt-auto flex gap-1.5">
                       <button
                         type="button"
                         onClick={() => undoAdd(p)}
                         disabled={busyId === p.id}
                         aria-label={`Remove ${p.name} (added by mistake)`}
-                        className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-primary bg-primary text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                        className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-primary bg-primary text-xs font-semibold text-primary-foreground disabled:opacity-60"
                       >
-                        <Check className="h-3.5 w-3.5" /> Added
-                        <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-primary-foreground/20 px-1.5 py-0.5 text-[11px]">
-                          <X className="h-3 w-3" /> Remove
+                        <Check className="h-3.5 w-3.5 shrink-0" /> Added
+                        <span className="ml-0.5 inline-flex items-center rounded bg-primary-foreground/20 px-1 py-0.5 text-[11px]">
+                          <X className="h-3 w-3" />
                         </span>
                       </button>
+                      {brandTag}
+                      </div>
                     ) : have ? (
-                      <span className="mt-auto inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-primary/10 text-xs font-semibold text-primary">
-                        <Check className="h-3.5 w-3.5" /> At home
-                      </span>
+                      <div className="mt-auto flex gap-1.5">
+                        <span className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                          <Check className="h-3.5 w-3.5" /> At home
+                        </span>
+                        {brandTag}
+                      </div>
                     ) : (
                       <Button
                         variant="outline"
@@ -299,6 +321,8 @@ export default function AddItemsPage() {
         )}
 
       </div>
+
+      <BrandPanel target={brandTarget} onClose={() => setBrandTarget(null)} />
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-lg gap-2">
