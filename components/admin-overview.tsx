@@ -155,7 +155,7 @@ export function AdminOverview() {
         {users.deleting > 0 && <Stat label="Deleting their account" value={num(users.deleting)} sub="Within the 30 days to restore" />}
       </Section>
 
-      <Section title="Logins and use" note={`${trackingSince(logins.since)} "Opened the app" counts each person once a day. ${trackingSince(active.since)}`}>
+      <Section title="Logins and use" note={`${trackingSince(logins.since ?? active.since)} "Opened the app" counts each person once a day.`}>
         <Stat label="Logins today" value={num(logins.today)} sub={`${num(logins.d7)} this week · ${num(logins.d30)} in 30 days`} />
         <Stat label="Logins in all" value={num(logins.all)} />
         <Stat label="Logged in this week" value={num(logins.last_seen_7d)} sub="People whose last login was in the last 7 days" />
