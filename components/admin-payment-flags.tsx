@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react"
 import { Phone } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { friendlyError } from "@/lib/offline"
 
 interface Flag {
@@ -27,12 +29,46 @@ export function AdminPaymentFlags() {
   const [flags, setFlags] = useState<Flag[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  // Admin settings: minutes between reminders, and how many before admin sees it.
+  const [minutes, setMinutes] = useState("30")
+  const [maxCount, setMaxCount] = useState("6")
+  const [saved, setSaved] = useState({ minutes: 30, max: 6 })
+  const [savingSettings, setSavingSettings] = useState(false)
 
   const load = useCallback(async () => {
-    const { data, error } = await createClient().rpc("admin_list_payment_flags")
+    const supabase = createClient()
+    const [{ data, error }, { data: settings }] = await Promise.all([
+      supabase.rpc("admin_list_payment_flags"),
+      supabase.from("app_settings").select("key, value").in("key", ["payment_reminder_minutes", "payment_reminder_max"]),
+    ])
     if (error) setMessage(friendlyError(error, "Could not load payments to check"))
     setFlags((data ?? []) as Flag[])
+    const get = (k: string, d: number) => Number((settings ?? []).find((r) => r.key === k)?.value ?? d)
+    const next = { minutes: get("payment_reminder_minutes", 30), max: get("payment_reminder_max", 6) }
+    setSaved(next)
+    setMinutes(String(next.minutes))
+    setMaxCount(String(next.max))
   }, [])
+
+  const saveSettings = async () => {
+    const m = Math.round(Number(minutes))
+    const n = Math.round(Number(maxCount))
+    if (!Number.isFinite(m) || m < 5 || m > 1440) return setMessage("Minutes between reminders: 5 to 1440.")
+    if (!Number.isFinite(n) || n < 0 || n > 48) return setMessage("Number of reminders: 0 to 48.")
+    setSavingSettings(true)
+    setMessage(null)
+    const now = new Date().toISOString()
+    const { error } = await createClient()
+      .from("app_settings")
+      .upsert([
+        { key: "payment_reminder_minutes", value: m, updated_at: now },
+        { key: "payment_reminder_max", value: n, updated_at: now },
+      ])
+    setSavingSettings(false)
+    if (error) return setMessage(friendlyError(error, "Could not save the reminder settings"))
+    setSaved({ minutes: m, max: n })
+    setMessage(n === 0 ? "Saved. Stores get no reminders; unconfirmed payments come straight here." : `Saved. Stores get a reminder every ${m} minutes, up to ${n}.`)
+  }
 
   useEffect(() => {
     void load()
@@ -56,9 +92,22 @@ export function AdminPaymentFlags() {
       <div>
         <h2 className="text-base font-semibold">Payments to check</h2>
         <p className="text-sm text-muted-foreground">
-          The family marked these paid, but the store didn&apos;t confirm, even after its reminders (every 30 minutes, up to 6).
-          Call the store, then confirm the payment or close it.
+          The family marked these paid, but the store didn&apos;t confirm, even after its reminders (every {saved.minutes} minutes, up to{" "}
+          {saved.max}). Call the store, then confirm the payment or close it.
         </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="pay-min" className="text-xs">Minutes between reminders</Label>
+          <Input id="pay-min" type="number" inputMode="numeric" min={5} max={1440} className="w-28" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="pay-max" className="text-xs">Reminders before admin</Label>
+          <Input id="pay-max" type="number" inputMode="numeric" min={0} max={48} className="w-28" value={maxCount} onChange={(e) => setMaxCount(e.target.value)} />
+        </div>
+        <Button size="sm" variant="outline" disabled={savingSettings} onClick={() => void saveSettings()}>
+          Save
+        </Button>
       </div>
       {message && <p className="rounded-xl bg-muted px-3 py-2 text-sm">{message}</p>}
       {flags === null ? (
