@@ -5,6 +5,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next'
 import { ItemsProvider } from '@/contexts/items-context'
 import { BrandsProvider } from '@/contexts/brands-context'
 import { SuggestPrompt } from '@/components/suggest-prompt'
+import { VisitPing } from "@/components/visit-ping"
 import { HomeProvider } from '@/contexts/home-context'
 import { OfflineBanner } from '@/components/offline-banner'
 import { ServiceWorker } from '@/components/service-worker'
@@ -76,6 +77,7 @@ export default function RootLayout({
               <UpdatePrompt />
               <OfflineBanner />
               <SuggestPrompt />
+              <VisitPing />
               {children}
             </BrandsProvider>
           </ItemsProvider>
