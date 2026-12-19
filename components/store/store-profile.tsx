@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { friendlyError, isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
+import { useAppSettings } from "@/lib/app-settings"
 
 interface StoreRow {
   id: string
@@ -66,6 +67,7 @@ const STATUS = {
 } as const
 
 export function StoreProfile({ backHref = "/" }: { backHref?: string }) {
+  const maxKm = useAppSettings().store_max_delivery_km
   const { userId, reloadHomes } = useHome()
   const [store, setStore] = useState<StoreRow | null>(null)
   const [form, setForm] = useState<Form>(EMPTY)
@@ -131,7 +133,7 @@ export function StoreProfile({ backHref = "/" }: { backHref?: string }) {
     if (!/^\d{6}$/.test(form.pincode.trim())) return setError("Pincode should be 6 digits.")
     if (form.lat == null || form.lng == null) return setError("Tap “Use my location” while you are at the shop, so nearby families can find you.")
     const km = Number(form.deliveryKm)
-    if (!(km > 0 && km <= 25)) return setError("Delivery distance should be between 1 and 25 km.")
+    if (!(km > 0 && km <= maxKm)) return setError(`Delivery distance should be between 1 and ${maxKm} km.`)
     const row = {
       name: form.name.trim(),
       owner_name: form.ownerName.trim(),

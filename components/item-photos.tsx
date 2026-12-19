@@ -5,9 +5,9 @@ import { ImagePlus, Loader2, Lock, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { friendlyError } from "@/lib/offline"
+import { useAppSettings } from "@/lib/app-settings"
 
 const BUCKET = "item-photos"
-export const MAX_ITEM_PHOTOS = 5
 const MAX_SIDE = 1280
 
 interface Photo {
@@ -52,6 +52,7 @@ export async function removeItemPhotoFiles(itemId: string) {
 
 /** Item sheet › custom photos of this item, seen only by people in the home. */
 export function ItemPhotos({ homeId, itemId, itemName }: { homeId: string; itemId: string; itemName: string }) {
+  const MAX_ITEM_PHOTOS = useAppSettings().item_photos_max
   const input = useRef<HTMLInputElement>(null)
   const urls = useRef<string[]>([])
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -127,7 +128,7 @@ export function ItemPhotos({ homeId, itemId, itemName }: { homeId: string; itemI
       setPhotos((prev) => [...prev, { id: data.id, path: data.path, src: toUrl(blob) }])
     } catch (err) {
       if (uploaded) await supabase.storage.from(BUCKET).remove([uploaded]).then(() => undefined, () => undefined)
-      const msg = err instanceof Error && err.message.includes("up to 5 photos") ? `An item can have up to ${MAX_ITEM_PHOTOS} photos.` : null
+      const msg = err instanceof Error && /up to \d+ photos/.test(err.message) ? `An item can have up to ${MAX_ITEM_PHOTOS} photos.` : null
       setError(msg ?? friendlyError(err, "Couldn't add the photo. Please try again."))
     } finally {
       setBusy(false)

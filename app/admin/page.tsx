@@ -19,6 +19,7 @@ import { AdminStoreLeads } from "@/components/admin-store-leads"
 import { AdminProductImage } from "@/components/admin-product-image"
 import { AdminSuggestions } from "@/components/admin-suggestions"
 import { AdminPaymentFlags } from "@/components/admin-payment-flags"
+import { AdminSettings } from "@/components/admin-settings"
 import { friendlyError } from "@/lib/offline"
 
 const FREQUENCIES = [
@@ -216,13 +217,18 @@ export default function AdminPage() {
         {message && <p className="text-sm text-primary bg-primary/10 border border-primary/30 rounded-md p-3">{message}</p>}
 
         <Tabs defaultValue="products">
-          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:grid sm:grid-cols-5">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:grid sm:grid-cols-6">
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="add">Add</TabsTrigger>
             <TabsTrigger value="requests">Suggested</TabsTrigger>
             <TabsTrigger value="stores">Stores</TabsTrigger>
             <TabsTrigger value="switches">Switches</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="settings" className="pt-3">
+            <AdminSettings />
+          </TabsContent>
 
           <TabsContent value="switches" className="pt-3">
             <AdminSwitches />

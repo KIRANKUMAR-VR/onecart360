@@ -112,7 +112,7 @@ export function StoreDashboard() {
       : o.status === "quoted" ? `${availableCount(o)} of ${lines} items · ${rupees(orderTotal(o))} · ${expiresIn(o.expires_at)}`
       : o.status === "accepted" || o.status === "completed"
         ? `${rupees(orderTotal(o))} · ${deliveryLabel(o)}${o.paid_at ? ` · paid by ${o.paid_method === "upi" ? "UPI" : "cash"}` : ""}${o.payment_confirmed_at ? " ✓" : ""}${o.status === "accepted" && !o.delivery_status && o.delivery_eta ? ` · ${o.delivery_eta}` : ""}`
-      : isExpired(o) ? "Expired — no decision in 3 days"
+      : isExpired(o) ? "Expired — the family didn't decide in time"
       : o.close_reason ?? o.status
     return (
       <li>

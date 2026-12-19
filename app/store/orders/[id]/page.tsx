@@ -295,7 +295,7 @@ export default function StoreOrderPage() {
 
             {!open && order.status !== "accepted" && order.status !== "completed" && (
               <p className={cn("rounded-xl px-3 py-2 text-sm", FAMILY_STATUS[key].tone)}>
-                {key === "expired" ? "This request expired — the family didn't decide within 3 days." : order.close_reason ?? STORE_STATUS[key]}
+                {key === "expired" ? "This request expired — the family didn't decide in time." : order.close_reason ?? STORE_STATUS[key]}
               </p>
             )}
 
