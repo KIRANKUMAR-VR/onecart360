@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { isNetworkError, OFFLINE_MESSAGE } from "@/lib/offline"
+import { noteOwnItemAdded } from "@/lib/suggest"
 
 interface ProductHit {
   id: string
@@ -218,6 +219,7 @@ export default function RecordShoppingPage() {
         p_total: t,
       })
       if (error) throw error
+      if (lines.some((l) => l.kind !== "item" && l.kind !== "product")) noteOwnItemAdded()
       // Remember confirmed matches so the next bill from this shop matches by itself.
       const learnt = lines.filter((l) => l.billText && l.kind === "item" && l.id).map((l) => ({ text: l.billText, item_id: l.id }))
       if (learnt.length > 0) {

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Camera, Home as HomeIcon, MapPin, PauseCircle, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowLeft, Camera, Home as HomeIcon, MapPin, PauseCircle, RotateCcw, Sparkles, Trash2 } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { HomeAvatar } from "@/components/home-avatar"
 import { removeHomePhoto, uploadHomePhoto } from "@/lib/home-photo"
 import { createClient } from "@/lib/supabase/client"
 import { todayIST } from "@/lib/catalogue"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -185,6 +186,15 @@ export default function HomeSettingsPage() {
       flash(until ? `Regular items paused until ${formatDate(until)}` : "Regular items resumed")
     })
 
+  const saveSuggest = (allow: boolean) =>
+    run(async () => {
+      if (!currentHome) return
+      const { error } = await createClient().rpc("set_home_suggest_products", { p_home_id: currentHome.id, p_allow: allow })
+      if (error) throw error
+      await reloadHomes()
+      flash(allow ? "Thanks! New item names will help OneCart grow" : "New item names won't be shared")
+    })
+
   const deleteHome = () =>
     run(async () => {
       if (!currentHome) return
@@ -323,6 +333,24 @@ export default function HomeSettingsPage() {
               {currentHome.recurringPausedUntil && currentHome.recurringPausedUntil >= todayIST() && (
                 <p className="mt-2 text-xs font-medium text-sky-700">Paused until {formatDate(currentHome.recurringPausedUntil)}</p>
               )}
+            </Card>
+
+            <Card className="gap-0 p-4">
+              <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> Help OneCart grow</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                When you add an item that isn&apos;t in OneCart products, its name can help us add it for every family. Only the name is used, never who added it.
+              </p>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="text-sm font-medium">
+                  {currentHome.suggestProducts ? "Sharing new item names" : currentHome.suggestProducts === false ? "Not sharing" : "Not asked yet"}
+                </span>
+                <Switch
+                  checked={currentHome.suggestProducts === true}
+                  disabled={busy}
+                  onCheckedChange={(on) => saveSuggest(on)}
+                  aria-label="Share names of new items with OneCart"
+                />
+              </div>
             </Card>
 
             <Card className="gap-0 border-destructive/30 p-4">

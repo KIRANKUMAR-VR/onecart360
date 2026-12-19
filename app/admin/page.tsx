@@ -17,6 +17,7 @@ import { AdminStores } from "@/components/admin-stores"
 import { AdminSwitches } from "@/components/admin-switches"
 import { AdminStoreLeads } from "@/components/admin-store-leads"
 import { AdminProductImage } from "@/components/admin-product-image"
+import { AdminSuggestions } from "@/components/admin-suggestions"
 import { friendlyError } from "@/lib/offline"
 
 const FREQUENCIES = [
@@ -68,7 +69,6 @@ export default function AdminPage() {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<Product[]>([])
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-  const [report, setReport] = useState<{ item_name: string; homes: number }[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -94,10 +94,6 @@ export default function AdminPage() {
       .is("home_id", null)
       .order("sort_order")
       .then(({ data }) => setCategories((data ?? []) as Category[]))
-    supabase.rpc("admin_free_text_report", { p_limit: 50 }).then(({ data, error }) => {
-      if (error) setError(friendlyError(error, error.message))
-      else setReport((data ?? []) as { item_name: string; homes: number }[])
-    })
   }, [isAdmin])
 
   const search = useCallback(async () => {
@@ -222,7 +218,7 @@ export default function AdminPage() {
           <TabsList className="grid grid-cols-5 w-full">
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="add">Add</TabsTrigger>
-            <TabsTrigger value="requests">Free text</TabsTrigger>
+            <TabsTrigger value="requests">Suggested</TabsTrigger>
             <TabsTrigger value="stores">Stores</TabsTrigger>
             <TabsTrigger value="switches">Switches</TabsTrigger>
           </TabsList>
@@ -398,34 +394,7 @@ export default function AdminPage() {
           </TabsContent>
 
           <TabsContent value="requests" className="pt-3">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Items homes type that are not in the list</CardTitle>
-                <CardDescription>Names and counts only. Add the popular ones as products.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {report.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Nothing yet.</p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-muted-foreground">
-                        <th className="py-1 font-medium">Item name</th>
-                        <th className="py-1 font-medium text-right">Homes</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {report.map((r) => (
-                        <tr key={r.item_name} className="border-t">
-                          <td className="py-1.5">{r.item_name}</td>
-                          <td className="py-1.5 text-right tabular-nums">{r.homes}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </CardContent>
-            </Card>
+            <AdminSuggestions categories={categories} />
           </TabsContent>
         </Tabs>
       </div>
