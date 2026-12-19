@@ -9,6 +9,7 @@ import {
 import { useHome } from "@/contexts/home-context"
 import { displayName, normaliseUnit, type StockStatus } from "@/lib/catalogue"
 import type { PantryItemData } from "@/components/pantry-item"
+import { noteOwnItemAdded } from "@/lib/suggest"
 
 export interface NewItem {
   name: string
@@ -715,6 +716,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.from("inventory_items").insert(row).select(ITEM_COLUMNS).single()
     if (error || !data) throw new Error(messageOf(error, "Failed to add item"))
     setItems((prev) => [toItem(data as ItemRow, categoryNames), ...prev])
+    if (!productId) noteOwnItemAdded()
   }
 
   const addItems = async (newItems: NewItem[]) => {
@@ -728,6 +730,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.from("inventory_items").insert(rows)
     if (error) throw new Error(messageOf(error, "Failed to add items"))
     await fetchAll()
+    if (newItems.some((it) => !it.productId)) noteOwnItemAdded()
   }
 
   const updateItem = async (id: string, name: string, buyQuantity: number, unit: string, category: string) => {

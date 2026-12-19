@@ -15,6 +15,8 @@ export interface Home {
   ownerId: string
   /** Path of the home's photo in the private home-photos bucket. */
   photoPath: string | null
+  /** May OneCart learn from items this home adds that aren't OneCart products? null = not asked yet. */
+  suggestProducts: boolean | null
 }
 
 export interface MyStore {
@@ -99,7 +101,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     const [homesRes, membersRes, adminRes, profileRes, storeRes] = await Promise.all([
       supabase
         .from("homes")
-        .select("id, name, address, pincode, lat, lng, recurring_paused_until, owner_id, photo_path")
+        .select("id, name, address, pincode, lat, lng, recurring_paused_until, owner_id, photo_path, suggest_products")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
@@ -129,6 +131,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       recurringPausedUntil: (h.recurring_paused_until as string | null) ?? null,
       ownerId: h.owner_id as string,
       photoPath: (h.photo_path as string | null) ?? null,
+      suggestProducts: (h.suggest_products as boolean | null) ?? null,
     }))
     setHomes(list)
     setOrderHomes(
@@ -238,6 +241,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         recurringPausedUntil: null,
         ownerId: data.owner_id as string,
         photoPath: null,
+        suggestProducts: null,
       }
       await load(userId)
       selectHome(home.id)
