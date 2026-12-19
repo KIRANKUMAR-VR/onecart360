@@ -215,7 +215,7 @@ export default function AdminPage() {
         {message && <p className="text-sm text-primary bg-primary/10 border border-primary/30 rounded-md p-3">{message}</p>}
 
         <Tabs defaultValue="products">
-          <TabsList className="grid grid-cols-5 w-full">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:grid sm:grid-cols-5">
             <TabsTrigger value="products">Products</TabsTrigger>
             <TabsTrigger value="add">Add</TabsTrigger>
             <TabsTrigger value="requests">Suggested</TabsTrigger>

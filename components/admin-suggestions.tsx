@@ -142,7 +142,7 @@ export function AdminSuggestions({ categories }: { categories: { id: string; nam
       {message && <p className="rounded-lg bg-primary/10 p-3 text-sm text-primary">{message}</p>}
       {error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {(Object.keys(VIEW_LABELS) as View[]).map((v) => {
           const n = (rows ?? []).filter((r) => viewOf(r, need) === v).length
           return (

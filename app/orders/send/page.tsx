@@ -31,7 +31,8 @@ const MAX_STORES = 3
 export default function SendToStoresPage() {
   const router = useRouter()
   const { currentHome, canPlaceOrders } = useHome()
-  const { cart, isOnline } = useItems()
+  const { cart, items, isOnline } = useItems()
+  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const homeId = currentHome?.id ?? null
   const [only, setOnly] = useState<Set<string> | null>(null)
   const [stores, setStores] = useState<NearStore[]>([])
@@ -134,7 +135,13 @@ export default function SendToStoresPage() {
                 {lines.slice(0, 8).map((l) => (
                   <li key={l.id} className="flex items-center justify-between gap-3 py-0.5">
                     <span className="flex min-w-0 items-center gap-2">
-                      <ItemThumb productId={l.productId} name={l.name} className="h-7 w-7 rounded-lg" />
+                      <ItemThumb
+                        productId={l.productId ?? (l.itemId ? itemById.get(l.itemId)?.productId : null)}
+                        name={l.name}
+                        category={l.itemId ? itemById.get(l.itemId)?.category : null}
+                        className="h-7 w-7 rounded-lg"
+                        eager
+                      />
                       <span className="truncate">{l.name}</span>
                     </span>
                     <span className="shrink-0">{formatQuantity(l.quantity)} {l.unit}</span>

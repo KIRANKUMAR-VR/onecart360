@@ -124,25 +124,27 @@ export default function AddItemsPage() {
   return (
     <main className="min-h-screen pb-28">
       <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
-          <Button variant="ghost" size="icon" asChild>
+        <div className="mx-auto flex max-w-lg items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+          <Button variant="ghost" size="icon" className="shrink-0" asChild>
             <Link href="/" aria-label="Back to home">
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </Button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold">Add items</h1>
-            <p className="truncate text-sm text-muted-foreground">
+            <h1 className="whitespace-nowrap text-lg font-semibold sm:text-xl">Add items</h1>
+            {/* On a phone the buttons leave room for the title only; the hint shows on wider screens. */}
+            <p className="hidden truncate text-sm text-muted-foreground sm:block">
               Pick from OneCart products
               {addedNow > 0 && <span className="font-semibold text-primary"> · {addedNow} added</span>}
             </p>
+            {addedNow > 0 && <p className="text-xs font-semibold text-primary sm:hidden">{addedNow} added</p>}
           </div>
           <div className="flex shrink-0 gap-1.5">
             <Button
               type="button"
               size="sm"
               variant={own === "single" ? "default" : "outline"}
-              className="h-9 px-2.5 text-xs"
+              className="h-9 px-2 text-xs sm:px-2.5"
               aria-expanded={own === "single"}
               onClick={() => setOwn(own === "single" ? "none" : "single")}
             >
@@ -152,7 +154,7 @@ export default function AddItemsPage() {
               type="button"
               size="sm"
               variant={own === "paste" ? "default" : "outline"}
-              className="h-9 px-2.5 text-xs"
+              className="h-9 px-2 text-xs sm:px-2.5"
               aria-expanded={own === "paste"}
               onClick={() => setOwn(own === "paste" ? "none" : "paste")}
             >

@@ -21,9 +21,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
-import { UNITS, formatQuantity, stepFor } from "@/lib/catalogue"
+import { UNITS, formatQuantity, statusLabel, stepFor, type StockStatus } from "@/lib/catalogue"
 import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
+
+const STATUS_TEXT: Record<StockStatus, string> = {
+  have: "text-muted-foreground",
+  low: "font-medium text-yellow-700",
+  out: "font-medium text-red-700",
+}
 
 const SOURCE: Record<CartLine["source"], { label: string; className: string; icon: typeof Repeat }> = {
   low_stock: { label: "Low", className: "bg-amber-50 text-amber-800 border-amber-200", icon: TriangleAlert },
@@ -154,7 +160,7 @@ function AddToCart() {
             <p className="bg-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">At home</p>
           )}
           {homeHits.map((i) => {
-            const need = i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit)
+            const need = i.buyQuantity ?? (i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit))
             return (
               <button
                 key={i.id}
@@ -166,7 +172,7 @@ function AddToCart() {
                   <span className="min-w-0 truncate font-medium">{i.name}</span>
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {cartByItem.has(i.id) ? "In cart · " : ""}{formatQuantity(i.quantity)} {i.unit} left
+                  {cartByItem.has(i.id) ? "In cart · " : ""}{statusLabel(statusOf(i))}
                 </span>
               </button>
             )
@@ -490,14 +496,14 @@ function QuickAdd() {
         ) : (
           <ul key={`home-${homeView}`} className={listCls}>
             {homeItems.map((i, idx) => {
-              const need = i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit)
+              const need = i.buyQuantity ?? (i.targetLevel != null && i.targetLevel > i.quantity ? round(i.targetLevel - i.quantity) : stepFor(i.unit))
               return (
                 <li key={i.id} className={rowCls}>
                   <ItemThumb productId={i.productId} name={i.name} category={i.category} className={thumbCls} eager={idx < 6} />
                   <div className={textCls}>
                     <p className={cn("text-sm font-medium", grid ? "line-clamp-2 leading-tight" : "truncate")}>{i.name}</p>
-                    <p className={cn("text-xs", i.inStock ? "text-muted-foreground" : "font-medium text-yellow-700")}>
-                      {formatQuantity(i.quantity)} {i.unit} left{!i.inStock ? " · running low" : ""}
+                    <p className={cn("text-xs", STATUS_TEXT[statusOf(i)])}>
+                      {statusLabel(statusOf(i))} · buy {formatQuantity(need)} {i.unit}
                     </p>
                   </div>
                   <AddButton
