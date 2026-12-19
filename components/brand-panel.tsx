@@ -27,9 +27,8 @@ export interface BrandTarget {
  * Each choice can have a shop ("Any shop" fits everywhere).
  */
 export function BrandPanel({ target, onClose }: { target: BrandTarget | null; onClose: () => void }) {
-  const { choicesByItem, productBrands, relatedBrands, allBrands, saveChoices, addOwnBrand } = useBrands()
+  const { choicesByItem, productBrands, allBrands, saveChoices, addOwnBrand } = useBrands()
   const [list, setList] = useState<Brand[] | null>(null)
-  const [related, setRelated] = useState<Brand[]>([])
   const [everyBrand, setEveryBrand] = useState<Brand[]>([])
   const [picks, setPicks] = useState<Pick[]>([])
   const [query, setQuery] = useState("")
@@ -45,14 +44,10 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
     setShowAll(false)
     setError(null)
     setList(null)
-    setRelated([])
     if (target.productId) {
       productBrands(target.productId)
         .then(setList)
         .catch(() => setList([]))
-      relatedBrands(target.productId)
-        .then(setRelated)
-        .catch(() => setRelated([]))
     } else {
       // The family's own item has no list of its own: show every brand to pick from.
       setList([])
@@ -61,11 +56,11 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId])
 
-  // Searching, or "All brands A–Z", needs the full list.
+  // A family's own item lists every brand A–Z.
   useEffect(() => {
-    if (!target || (!query.trim() && !showAll) || everyBrand.length) return
+    if (!target || target.productId || !showAll || everyBrand.length) return
     allBrands().then(setEveryBrand).catch(() => undefined)
-  }, [query, showAll, target, everyBrand.length, allBrands])
+  }, [showAll, target, everyBrand.length, allBrands])
 
   const listRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -75,22 +70,16 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
   }, [query])
 
   const q = query.trim().toLowerCase()
-  // Brands to scroll and tap, no typing needed: this product's, then the rest of its
-  // category, then (on request) every brand A–Z. Typing only narrows the list.
+  // Only brands that go with this product, to scroll and tap. A family's own item
+  // (not a OneCart product) has no list of its own, so it shows every brand A–Z.
+  // Typing only narrows the list; a brand that isn't there can be added.
   const sections = useMemo(() => {
-    const own = list ?? []
-    const seen = new Set(own.map((b) => b.id))
-    const more = related.filter((b) => !seen.has(b.id))
-    more.forEach((b) => seen.add(b.id))
-    const rest = showAll ? everyBrand.filter((b) => !seen.has(b.id)) : []
     const match = (b: Brand) => !q || b.name.toLowerCase().includes(q)
-    const restMatches = q ? everyBrand.filter((b) => !seen.has(b.id) && match(b)) : rest
-    return [
-      { key: "own", title: target?.productId ? `For ${target.itemName}` : "", brands: own.filter(match) },
-      { key: "related", title: "More in this category", brands: more.filter(match) },
-      { key: "all", title: q ? "Other brands" : "All brands A–Z", brands: restMatches },
-    ].filter((sec) => sec.brands.length > 0)
-  }, [list, related, everyBrand, q, showAll, target?.productId, target?.itemName])
+    if (target?.productId) {
+      return [{ key: "own", title: `For ${target.itemName}`, brands: (list ?? []).filter(match) }].filter((sec) => sec.brands.length > 0)
+    }
+    return [{ key: "all", title: q ? "" : "All brands A–Z", brands: showAll ? everyBrand.filter(match) : [] }].filter((sec) => sec.brands.length > 0)
+  }, [list, everyBrand, q, showAll, target?.productId, target?.itemName])
   const shown = sections.flatMap((sec) => sec.brands)
   const exact = shown.some((b) => b.name.toLowerCase() === q) || picks.some((p) => p.brand.name.toLowerCase() === q)
 
@@ -231,9 +220,6 @@ export function BrandPanel({ target, onClose }: { target: BrandTarget | null; on
                   })}
                   </div>
                   ))}
-                  {!q && !showAll && (
-                    <Button variant="outline" onClick={() => setShowAll(true)} className="mt-1 h-11 text-primary">See all brands A–Z</Button>
-                  )}
                   {showAll && !q && everyBrand.length === 0 && (
                     <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
                   )}
