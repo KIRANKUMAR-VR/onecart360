@@ -6,7 +6,7 @@ import { UNIT_VALUES } from "@/lib/catalogue"
 // Product suggestions: an AI model looks at names families added that aren't
 // OneCart products (only from homes that agreed) and decides for each one:
 //   match       – the same as a product we have → saved as another name for it, automatically
-//   new_product – a real product we don't have → added automatically once enough homes have it
+//   new_product – a real product we don't have → once enough homes have it, it waits for admin approval
 //   unsure      – left for admin
 //   rejected    – not a real product (typo, junk, a note)
 // Runs once a day (Vercel cron) and when an admin presses "Check now".
@@ -119,7 +119,7 @@ ${categories.map((c) => `${c.id}: ${c.name}`).join("\n")}`
 }
 
 async function run(db: Db, token: string) {
-  const summary = { checked: 0, matched: 0, added: 0, waiting: 0, unsure: 0, rejected: 0 }
+  const summary = { checked: 0, matched: 0, ready: 0, waiting: 0, unsure: 0, rejected: 0 }
 
   // 1. Check new names with the model.
   const { data: fresh } = await db
@@ -162,23 +162,13 @@ async function run(db: Db, token: string) {
     }
   }
 
-  // 2. New products join OneCart products once enough homes have them.
+  // 2. New products never join on their own: once enough homes have one, it waits in admin's
+  //    "Ready to approve" list with the details filled in. Here we only count them.
   const need = await minHomes(db)
-  const { data: waiting } = await db.rpc("admin_list_suggestions", { p_status: "new_product", p_limit: 500 })
-  for (const s of (waiting ?? []) as { id: string; homes: number; ai_name: string; ai_category_id: string; ai_unit: string; ai_usual_buy: number | null }[]) {
-    if (s.homes < need) {
-      summary.waiting++
-      continue
-    }
-    const { error } = await db.rpc("resolve_suggestion_new", {
-      p_id: s.id,
-      p_name: s.ai_name,
-      p_category: s.ai_category_id,
-      p_unit: s.ai_unit,
-      p_usual_buy: s.ai_usual_buy,
-      p_by: "ai",
-    })
-    if (!error) summary.added++
+  const { data: pending } = await db.rpc("admin_list_suggestions", { p_status: "new_product", p_limit: 500 })
+  for (const s of (pending ?? []) as { homes: number }[]) {
+    if (s.homes >= need) summary.ready++
+    else summary.waiting++
   }
 
   await db.from("app_settings").upsert({ key: "suggest_last_check", value: new Date().toISOString(), updated_at: new Date().toISOString() })

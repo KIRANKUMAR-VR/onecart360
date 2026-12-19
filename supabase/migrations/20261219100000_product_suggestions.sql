@@ -4,8 +4,8 @@
 -- that said yes count, and only items added after they said yes.
 -- What's kept: the item name and how many homes have it, never which home.
 -- An AI check (server side) matches each name to an existing product, saved as
--- another name for it, or proposes a new product. A new product joins OneCart
--- products automatically once enough homes have it (admin setting, default 10).
+-- another name for it (automatic), or proposes a new product. A new product waits
+-- for admin approval once enough homes have it (admin setting, default 10).
 
 -- 1. The home's answer: null = not asked yet.
 alter table public.homes add column suggest_products boolean;

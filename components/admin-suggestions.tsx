@@ -27,11 +27,19 @@ interface Suggestion {
   decided_by: string | null
 }
 
-const VIEWS = [
-  { key: "review", label: "Needs review", statuses: ["unsure", "new", "match"] },
-  { key: "waiting", label: "Waiting for homes", statuses: ["new_product"] },
-  { key: "done", label: "Done", statuses: ["added", "rejected"] },
-] as const
+type View = "ready" | "review" | "waiting" | "done"
+const VIEW_LABELS: Record<View, string> = {
+  ready: "Ready to approve",
+  review: "Needs review",
+  waiting: "Waiting for homes",
+  done: "Done",
+}
+
+function viewOf(s: Suggestion, need: number): View {
+  if (s.status === "added" || s.status === "rejected") return "done"
+  if (s.status === "new_product") return s.homes >= need ? "ready" : "waiting"
+  return "review"
+}
 
 const STATUS_TEXT: Record<Suggestion["status"], string> = {
   new: "Not checked yet",
@@ -48,7 +56,7 @@ const STATUS_TEXT: Record<Suggestion["status"], string> = {
  * automatically; this screen is for the rest and for the "homes needed" setting.
  */
 export function AdminSuggestions({ categories }: { categories: { id: string; name: string }[] }) {
-  const [view, setView] = useState<(typeof VIEWS)[number]["key"]>("review")
+  const [view, setView] = useState<View>("ready")
   const [rows, setRows] = useState<Suggestion[] | null>(null)
   const [minHomes, setMinHomes] = useState("10")
   const [busy, setBusy] = useState<string | null>(null)
@@ -102,10 +110,11 @@ export function AdminSuggestions({ categories }: { categories: { id: string; nam
       const res = await fetch("/api/suggestions/check", { method: "POST" })
       const body = (await res.json().catch(() => ({}))) as Record<string, number | string>
       if (!res.ok) throw new Error(String(body.error ?? "Check failed"))
-      return `Checked ${body.checked} · matched ${body.matched} · added ${body.added} · waiting ${body.waiting} · unsure ${body.unsure} · rejected ${body.rejected}`
+      return `Checked ${body.checked} · matched ${body.matched} · ready to approve ${body.ready} · waiting for homes ${body.waiting} · unsure ${body.unsure} · rejected ${body.rejected}`
     })
 
-  const shown = (rows ?? []).filter((r) => (VIEWS.find((v) => v.key === view)?.statuses as readonly string[]).includes(r.status))
+  const need = Number(minHomes) || 10
+  const shown = (rows ?? []).filter((r) => viewOf(r, need) === view)
 
   return (
     <div className="flex flex-col gap-4">
@@ -114,8 +123,8 @@ export function AdminSuggestions({ categories }: { categories: { id: string; nam
           <CardTitle className="text-base">Suggested products</CardTitle>
           <CardDescription>
             Items families added that aren&apos;t OneCart products, only from homes that agreed. Names and home counts only, never which
-            home. The AI check runs every night: sure matches become another name for the product, and new products are added once
-            enough homes have them.
+            home. The AI check runs every night: sure matches become another name for the product straight away. New products: once
+            enough homes have them they wait here for your approval, with the details filled in.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
@@ -134,11 +143,11 @@ export function AdminSuggestions({ categories }: { categories: { id: string; nam
       {error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
       <div className="flex gap-1.5">
-        {VIEWS.map((v) => {
-          const n = (rows ?? []).filter((r) => (v.statuses as readonly string[]).includes(r.status)).length
+        {(Object.keys(VIEW_LABELS) as View[]).map((v) => {
+          const n = (rows ?? []).filter((r) => viewOf(r, need) === v).length
           return (
-            <Button key={v.key} size="sm" variant={view === v.key ? "default" : "outline"} onClick={() => setView(v.key)}>
-              {v.label} ({n})
+            <Button key={v} size="sm" variant={view === v ? "default" : "outline"} onClick={() => setView(v)}>
+              {VIEW_LABELS[v]} ({n})
             </Button>
           )
         })}
@@ -172,7 +181,7 @@ export function AdminSuggestions({ categories }: { categories: { id: string; nam
                 <span
                   className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-                    s.status === "new_product" && s.homes >= Number(minHomes) ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                    s.status === "new_product" && s.homes >= need ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
                   )}
                   title="Homes that have this item"
                 >
@@ -182,8 +191,32 @@ export function AdminSuggestions({ categories }: { categories: { id: string; nam
 
               {s.status !== "added" && s.status !== "rejected" && (
                 <div className="flex flex-wrap gap-1.5">
+                  {s.status === "new_product" && s.ai_name && s.ai_category_id && s.ai_unit && (
+                    <Button
+                      size="sm"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        act(s.id, async () => {
+                          const { error } = await createClient().rpc("resolve_suggestion_new", {
+                            p_id: s.id,
+                            p_name: s.ai_name,
+                            p_category: s.ai_category_id,
+                            p_unit: s.ai_unit,
+                            p_usual_buy: s.ai_usual_buy,
+                            p_by: "admin",
+                          })
+                          if (error) throw error
+                          return `Approved “${s.ai_name}”. It's now a OneCart product; add a photo in the Products tab.`
+                        })
+                      }
+                    >
+                      Approve
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" onClick={() => setOpen({ id: s.id, mode: "same" })}>Same as…</Button>
-                  <Button size="sm" variant="outline" onClick={() => setOpen({ id: s.id, mode: "new" })}>Add as new product</Button>
+                  <Button size="sm" variant="outline" onClick={() => setOpen({ id: s.id, mode: "new" })}>
+                    {s.status === "new_product" ? "Edit, then add" : "Add as new product"}
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"
