@@ -69,6 +69,12 @@ export function BrandsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void load()
+    // Pick up other family members' changes when the app comes back to the front.
+    const onShow = () => {
+      if (document.visibilityState === "visible") void load()
+    }
+    document.addEventListener("visibilitychange", onShow)
+    return () => document.removeEventListener("visibilitychange", onShow)
   }, [load])
 
   const productBrands = useCallback((productId: string) => {
@@ -139,17 +145,40 @@ export function BrandsProvider({ children }: { children: ReactNode }) {
   const saveChoices = useCallback(
     async (itemId: string, picks: { brandId: string; shop: string | null }[]) => {
       const supabase = createClient()
-      const { error: delError } = await supabase.from("item_brand_choices").delete().eq("item_id", itemId)
-      if (delError) throw delError
-      if (picks.length) {
-        const { error } = await supabase
-          .from("item_brand_choices")
-          .insert(picks.slice(0, 3).map((p, i) => ({ item_id: itemId, choice: i + 1, brand_id: p.brandId, shop: p.shop })))
-        if (error) throw error
+      const next = picks.slice(0, 3).map((p, i) => ({ item_id: itemId, choice: i + 1, brand_id: p.brandId, shop: p.shop }))
+      const before = choicesByItem.get(itemId) ?? []
+      const sameBrands = before.length === next.length && before.every((c, i) => c.brand.id === next[i].brand_id)
+      if (sameBrands) {
+        // Only the shops changed: update in place, so the brands aren't counted as picked again.
+        for (const row of next) {
+          if (before[row.choice - 1].shop === row.shop) continue
+          const { error } = await supabase
+            .from("item_brand_choices")
+            .update({ shop: row.shop })
+            .eq("item_id", itemId)
+            .eq("choice", row.choice)
+          if (error) throw error
+        }
+      } else {
+        const { error: delError } = await supabase.from("item_brand_choices").delete().eq("item_id", itemId)
+        if (delError) throw delError
+        if (next.length) {
+          const { error } = await supabase.from("item_brand_choices").insert(next)
+          if (error) {
+            // Put the old choices back so the item isn't left with none.
+            if (before.length) {
+              await supabase
+                .from("item_brand_choices")
+                .insert(before.map((c) => ({ item_id: itemId, choice: c.choice, brand_id: c.brand.id, shop: c.shop })))
+            }
+            await load()
+            throw error
+          }
+        }
       }
       await load()
     },
-    [load],
+    [load, choicesByItem],
   )
 
   const addOwnBrand = useCallback(async (raw: string) => {
