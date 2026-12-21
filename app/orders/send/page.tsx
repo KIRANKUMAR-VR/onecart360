@@ -204,6 +204,7 @@ export default function SendToStoresPage() {
                             {s.distance_km != null ? `${Number(s.distance_km)} km away` : `Pincode ${s.pincode ?? "—"}`}
                             {s.open_hours ? ` · ${s.open_hours}` : ""}
                           </span>
+                          {s.address && <span className="block truncate text-xs text-muted-foreground">{s.address}</span>}
                           {!s.accepting_orders && <span className="text-xs font-medium text-amber-700">Closed today</span>}
                         </span>
                       </button>

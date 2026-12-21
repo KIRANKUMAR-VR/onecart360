@@ -202,6 +202,17 @@ export default function OrdersPage() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate font-semibold">{st?.name ?? "Store"}</p>
+                            {(st?.address || st?.phone) && (
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {st?.address}
+                                {st?.address && st?.phone ? " · " : ""}
+                                {st?.phone && (
+                                  <a href={`tel:${st.phone.replace(/[^\d+]/g, "")}`} className="underline underline-offset-2">
+                                    {st.phone}
+                                  </a>
+                                )}
+                              </p>
+                            )}
                             <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold", FAMILY_STATUS[key].tone)}>
                               {FAMILY_STATUS[key].label}
                             </span>
