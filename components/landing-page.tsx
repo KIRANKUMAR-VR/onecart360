@@ -4,25 +4,20 @@ import Link from 'next/link'
 import {
   ArrowRight,
   BellRing,
-  CalendarClock,
   Check,
-  Droplet,
+  ScanLine,
+  Tag,
   ChevronRight,
   Home,
   MessageCircle,
-  Milk,
-  Minus,
-  Plus,
   Repeat,
   Scale,
   Search,
   ShoppingCart,
-  Smartphone,
   Sparkles,
   Store,
   Truck,
   UsersRound,
-  Wheat,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -38,62 +33,69 @@ const features = [
   {
     icon: UsersRound,
     title: 'One home, the whole family',
-    copy: 'Everyone in the house sees the same stock list. Anyone can update what is left, and the list stays in step on every phone.',
+    copy: 'Everyone in the house sees the same list, kept in step on every phone. Invite family on WhatsApp and choose who can place orders.',
   },
   {
-    icon: MessageCircle,
-    title: 'Invite family on WhatsApp',
-    copy: 'Add a family member’s mobile number or email and send a personal invite link on WhatsApp. You decide who can place orders.',
+    icon: Check,
+    title: 'Have, Low or Over',
+    copy: 'No weighing or counting. Tap Have, Low or Over on any item, and the whole family sees it straight away.',
   },
   {
     icon: ShoppingCart,
     title: 'A cart that fills itself',
-    copy: 'When an item falls to its low level, it goes into the shared cart with just enough to get back to full stock.',
+    copy: 'Low and Over items go into the shared cart with the amount you usually buy. Tick what you bought and stock goes back to Have.',
   },
   {
-    icon: Repeat,
-    title: 'Daily and weekly items',
-    copy: 'Milk, bread, eggs and other regulars are added to the cart on the schedule you set. Pause any time you are away.',
+    icon: ScanLine,
+    title: 'Scan your shopping bill',
+    copy: 'Back from the shop? Take a photo of the bill and the items are filled in for you to check. The photo is read and not kept.',
   },
   {
-    icon: CalendarClock,
-    title: 'Expiry reminders',
-    copy: 'Items close to their expiry date are flagged, timed to how long each item usually keeps.',
+    icon: Tag,
+    title: 'Your brands',
+    copy: 'Pick up to 3 favourite brands for any item, each with the shop you buy it from. The first choice shows on your list.',
   },
   {
     icon: Store,
     title: 'Order from stores near you',
-    copy: 'Send your cart to up to 3 approved kirana stores nearby. They reply with prices, you approve one, they deliver, and stock goes up when it arrives. Pay the store by cash or UPI.',
+    copy: 'Send your cart to up to 3 approved kirana stores nearby. They reply with prices, you approve one, they deliver, and stock goes up when it arrives. Pay by cash or UPI.',
   },
   {
     icon: Search,
-    title: 'OneCart picks, or add anything',
-    copy: 'Hundreds of everyday items — dals, atta, masalas, dairy, cleaning, stationery, batteries, bulbs and more. Add anything else with your own categories.',
+    title: 'Nearly 1,000 OneCart picks',
+    copy: 'Dals, atta, masalas, dairy, cleaning, stationery, batteries and more, each with a photo. Add anything else, with your own photos.',
   },
   {
-    icon: Smartphone,
-    title: 'Works like an app',
-    copy: 'Add OneCart360 to your home screen straight from the browser — no app store download, built to load fast on 4G.',
+    icon: Repeat,
+    title: 'Regulars and expiry reminders',
+    copy: 'Milk, bread and other regulars join the cart on your schedule. Items close to their expiry date are flagged in time.',
   },
 ]
 
 const steps = [
-  { n: '01', icon: Home, title: 'Create your home', copy: 'Give your home a name and tick the items you usually keep from the starter checklist.' },
+  { n: '01', icon: Home, title: 'Create your home', copy: 'Give your home a name and pick the items you usually keep from OneCart picks.' },
   { n: '02', icon: MessageCircle, title: 'Invite your family', copy: 'Send each member their own invite link on WhatsApp. Choose who is allowed to place orders.' },
-  { n: '03', icon: Minus, title: 'Update as you use', copy: 'Tap − when something is used up. Low items and regulars go into the cart by themselves.' },
-  { n: '04', icon: ShoppingCart, title: 'Shop from the cart', copy: 'Send the list to stores near you or shop yourself, tick what you bought, and stock updates for the whole family.' },
+  { n: '03', icon: Check, title: 'Tap as you use', copy: 'Running low? Tap Low. Finished? Tap Over. Either way it goes into the cart by itself.' },
+  { n: '04', icon: ShoppingCart, title: 'Shop from the cart', copy: 'Send the list to stores near you or shop yourself, scan the bill or tick what you bought, and stock updates for the whole family.' },
 ]
 
 const comingSoon = [
+  { icon: Tag, title: 'The right brand for each shop', copy: 'When you send your cart, each store gets the brand you chose for it, and can suggest one it has.' },
   { icon: Scale, title: 'Compare before you buy', copy: 'Check prices across online shopping and quick-delivery apps before placing an order.' },
   { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the delivery app you already use.' },
 ]
 
-const stockRows = [
-  { icon: Wheat, name: 'Toor Dal', detail: '0.5 kg left · low at 1 kg', status: 'Low', tint: 'bg-amber-50 text-amber-700', badge: 'bg-amber-100 text-amber-800' },
-  { icon: Milk, name: 'Milk', detail: '2 L · Daily', status: 'In stock', tint: 'bg-sky-50 text-sky-700', badge: 'bg-emerald-50 text-emerald-700' },
-  { icon: Droplet, name: 'Sunflower Oil', detail: '0.5 L left · low at 1 L', status: 'Low', tint: 'bg-emerald-50 text-emerald-700', badge: 'bg-amber-100 text-amber-800' },
+type Status = 'have' | 'low' | 'over'
+const stockRows: { photo: string; name: string; detail: string; detailCls: string; status: Status }[] = [
+  { photo: '/products/photo/a66500dd-88e9-47fa-adb7-4d1728c16701.webp', name: 'Toor Dal', detail: 'In cart · 1 kg', detailCls: 'text-primary', status: 'low' },
+  { photo: '/products/photo/058f3663-8846-4e81-b7c7-ecf99e37d126.webp', name: 'Sunflower Oil', detail: 'In cart · 1 L', detailCls: 'text-primary', status: 'over' },
+  { photo: '/products/photo/bd464303-708c-4eb5-8415-41060c25edd7.webp', name: 'Milk', detail: 'Regular · daily', detailCls: 'text-sky-700', status: 'have' },
 ]
+const statusStyle: Record<Status, string> = {
+  have: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+  low: 'border-amber-300 bg-amber-50 text-amber-800',
+  over: 'border-red-300 bg-red-50 text-red-700',
+}
 
 export function LandingPage() {
   return (
@@ -142,7 +144,7 @@ export function LandingPage() {
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Shared with your family</span>
-              <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Cart fills itself when stock runs low</span>
+              <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Tap Low and it goes into the cart</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" /> Works on any phone</span>
             </div>
           </div>
@@ -161,25 +163,25 @@ export function LandingPage() {
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2.5 py-5 sm:gap-3">
-                {[['42', 'Items at home'], ['3', 'Running low'], ['4', 'Family members']].map(([value, label]) => <div key={label} className="rounded-xl bg-[#f7f9f6] p-3 sm:p-4"><p className="text-xl font-semibold tracking-tight sm:text-2xl">{value}</p><p className="mt-1 text-[10px] text-muted-foreground sm:text-xs">{label}</p></div>)}
+                {[['42', 'Items at home'], ['2', 'Needs buying'], ['4', 'Family members']].map(([value, label]) => <div key={label} className="rounded-xl bg-[#f7f9f6] p-3 sm:p-4"><p className="text-xl font-semibold tracking-tight sm:text-2xl">{value}</p><p className="mt-1 text-[10px] text-muted-foreground sm:text-xs">{label}</p></div>)}
               </div>
-              <div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold">Pulses &amp; staples</p><span className="text-xs font-medium text-primary">View all</span></div>
+              <div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold">Needs buying</p><span className="text-xs font-medium text-primary">View all</span></div>
               <div className="flex flex-col gap-2.5">
-                {stockRows.map((item) => <div key={item.name} className="flex items-center gap-3 rounded-xl border border-border/60 bg-white p-3">
-                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${item.tint}`}><item.icon className="size-[18px]" /></span>
+                {stockRows.map((item) => <div key={item.name} className="flex items-center gap-3 rounded-xl border border-border/60 bg-white p-2.5 sm:p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.photo} alt="" className="size-10 shrink-0 rounded-lg object-cover sm:size-11" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2"><p className="truncate text-sm font-medium">{item.name}</p><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.badge}`}>{item.status}</span></div>
-                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.detail}</p>
+                    <p className="truncate text-sm font-semibold">{item.name}</p>
+                    <p className={`mt-0.5 truncate text-[11px] font-medium ${item.detailCls}`}>{item.detail}</p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span className="flex size-7 items-center justify-center rounded-md border border-border/70 text-muted-foreground"><Minus className="size-3.5" /></span>
-                    <span className="flex size-7 items-center justify-center rounded-md border border-border/70 text-muted-foreground"><Plus className="size-3.5" /></span>
+                  <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-[#f2f1ec] p-0.5 text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
+                    {(['have', 'low', 'over'] as Status[]).map((st) => <span key={st} className={`rounded-md border px-1.5 py-1 sm:px-2 ${item.status === st ? statusStyle[st] : 'border-transparent'}`}>{st === 'have' ? 'Have' : st === 'low' ? 'Low' : 'Over'}</span>)}
                   </div>
                 </div>)}
               </div>
               <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/70 p-3.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ShoppingCart className="size-4" /></span>
-                <div className="min-w-0"><p className="text-xs font-semibold text-amber-950">3 items in the cart</p><p className="mt-0.5 truncate text-[11px] text-amber-900/70">Toor Dal, Sunflower Oil, Atta</p></div>
+                <div className="min-w-0"><p className="text-xs font-semibold text-amber-950">2 items in the cart</p><p className="mt-0.5 truncate text-[11px] text-amber-900/70">Toor Dal, Sunflower Oil · send to stores near you</p></div>
                 <ChevronRight className="ml-auto size-4 shrink-0 text-amber-700" />
               </div>
               <div className="mt-4 flex items-center gap-2 px-1 text-[11px] text-muted-foreground"><span className="size-1.5 rounded-full bg-primary" /> Updated by Ravi a few minutes ago</div>
@@ -243,9 +245,9 @@ export function LandingPage() {
           <div className="mx-auto mb-11 max-w-xl text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">On the way</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Coming soon to OneCart360</h2>
-            <p className="mt-3 text-muted-foreground">Next up: getting what&apos;s in your cart from the shop to your door.</p>
+            <p className="mt-3 text-muted-foreground">Next up: the right brand from the right shop, and more ways to buy.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {comingSoon.map(({ icon: Icon, title, copy }) => <article key={title} className="relative rounded-2xl border border-dashed border-border bg-white p-6">
               <span className="absolute right-4 top-4 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Soon</span>
               <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground/70"><Icon className="size-5" /></span>
