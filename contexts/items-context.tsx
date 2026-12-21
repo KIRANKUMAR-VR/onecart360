@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
 import {
-  enqueue, isNetworkError, isOffline, isTempId, readCache, readOutbox, tempId, writeCache, writeOutbox,
+  enqueue, isLockError, isNetworkError, isOffline, isTempId, LOCK_MESSAGE, retryOnLock, readCache, readOutbox, tempId, writeCache, writeOutbox,
   type QueuedEntry, type QueuedOp,
 } from "@/lib/offline"
 import { useHome } from "@/contexts/home-context"
@@ -402,6 +402,7 @@ const CART_COLUMNS = "id, item_id, product_id, name, quantity, unit, source, edi
 const RECURRING_COLUMNS = "id, item_id, frequency, every_n_days, quantity, next_run, paused_until"
 
 function messageOf(err: unknown, fallback: string): string {
+  if (isLockError(err)) return LOCK_MESSAGE
   if (err && typeof err === "object" && "message" in err) {
     const m = String((err as { message: unknown }).message)
     if (m.includes("inventory_items_name_uq")) return "This item is already in your home. Edit it instead."
@@ -462,7 +463,9 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       setIsLoading(true)
       setError(null)
       const supabase = createClient()
-      const [catRes, itemRes, cartRes, recRes] = await Promise.all([
+      // A request can fail only because the sign-in lock was taken over (see isLockError): try again quietly.
+      const [catRes, itemRes, cartRes, recRes] = await retryOnLock(async () => {
+        const res = await Promise.all([
         supabase.from("categories").select("id, name, home_id").order("sort_order"),
         supabase
           .from("inventory_items")
@@ -474,7 +477,11 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
           .from("recurring_rules")
           .select(`${RECURRING_COLUMNS}, inventory_items!inner(home_id)`)
           .eq("inventory_items.home_id", homeId),
-      ])
+        ])
+        const lockErr = res.find((r) => r.error && isLockError(r.error))
+        if (lockErr) throw lockErr.error
+        return res
+      })
       if (catRes.error) throw catRes.error
       if (itemRes.error) throw itemRes.error
       if (cartRes.error) throw cartRes.error
@@ -633,9 +640,11 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       return
     }
     try {
-      await online()
+      // A change that failed only because the sign-in lock was taken over is tried again,
+      // and if it still can't go through it waits in the outbox like an offline change.
+      await retryOnLock(online)
     } catch (err) {
-      if (isNetworkError(err)) queueOffline(op)
+      if (isNetworkError(err) || isLockError(err)) queueOffline(op)
       else throw err
     }
   }
@@ -757,7 +766,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     runOrQueue({ kind: "adjust", itemId: id, delta }, async () => {
       const supabase = createClient()
       const { error } = await supabase.rpc("adjust_item_quantity", { p_item_id: id, p_delta: delta })
-      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to change quantity"))
+      if (error) throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to change quantity"))
       await fetchAll()
     })
 
@@ -768,7 +777,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     runOrQueue({ kind: "set", itemId: id, quantity: Math.max(0, quantity) }, async () => {
       const supabase = createClient()
       const { error } = await supabase.rpc("set_item_quantity", { p_item_id: id, p_quantity: Math.max(0, quantity) })
-      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to update quantity"))
+      if (error) throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to update quantity"))
       await fetchAll()
     })
 
@@ -831,7 +840,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
         p_name: input.name ?? null,
         p_unit: input.unit ? normaliseUnit(input.unit) : null,
       })
-      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to add to cart"))
+      if (error) throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to add to cart"))
       await fetchAll()
     }
     // Items already at home can be added offline; new things need a connection.
@@ -849,7 +858,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
     return runOrQueue(op, async () => {
       const supabase = createClient()
       const { error } = await supabase.from("cart_items").update({ quantity }).eq("id", lineId)
-      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to update the cart"))
+      if (error) throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to update the cart"))
       setCartRows((prev) => prev.map((r) => (r.id === lineId ? { ...r, quantity, edited_by_hand: true } : r)))
     })
   }
@@ -867,7 +876,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       await runOrQueue(op, async () => {
         const supabase = createClient()
         const { error } = await supabase.rpc("remove_from_cart", { p_cart_item_id: lineId })
-        if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to remove from cart"))
+        if (error) throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to remove from cart"))
         setCartRows((prev) => prev.filter((r) => r.id !== lineId))
       })
     }
@@ -893,7 +902,7 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
         p_lines: lines.map((l) => ({ cart_item_id: l.cartItemId, quantity: l.quantity })),
         p_total: total,
       })
-      if (error) throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to mark items bought"))
+      if (error) throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to mark items bought"))
       await fetchAll()
     })
   }
@@ -917,8 +926,8 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       const supabase = createClient()
       const { error } = await supabase.rpc("set_item_status", { p_item_id: id, p_status: status })
       if (error) {
-        if (!isNetworkError(error)) await fetchAll()
-        throw isNetworkError(error) ? error : new Error(messageOf(error, "Failed to update the item"))
+        if (!isNetworkError(error) && !isLockError(error)) await fetchAll()
+        throw isNetworkError(error) || isLockError(error) ? error : new Error(messageOf(error, "Failed to update the item"))
       }
       await fetchAll()
     })
