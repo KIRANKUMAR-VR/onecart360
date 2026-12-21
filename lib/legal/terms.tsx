@@ -291,7 +291,7 @@ export const TERMS_SECTIONS = [
     content: (
       <p className="text-muted-foreground">
         These Terms are governed by the laws of India. Please contact us first so we can try to
-        sort out any problem. If we cannot, disputes will be heard by the courts in [CITY], India.
+        sort out any problem. If we cannot, disputes will be heard by the courts in Bengaluru, Karnataka.
         If any part of these Terms cannot be enforced, the rest still applies.
       </p>
     ),
@@ -301,23 +301,23 @@ export const TERMS_SECTIONS = [
     title: '16. Contact and grievances',
     content: (
       <div className="text-muted-foreground space-y-2">
-        <p>For questions, complaints or grievances about the Service or these Terms, contact:</p>
+        <p>For complaints or grievances about the Service or these Terms, contact our grievance officer:</p>
         <div className="rounded-lg bg-muted/40 border border-border px-4 py-3 space-y-1 text-sm">
           <p>
-            <span className="font-medium text-foreground">Grievance officer:</span> [NAME]
+            <span className="font-medium text-foreground">Grievance officer:</span> Thambi Kirankumar
           </p>
           <p>
             <span className="font-medium text-foreground">Email:</span>{' '}
-            <a href="mailto:support@onecart360.com" className={linkClass}>
-              support@onecart360.com
+            <a href="mailto:grievance@onecart360.com" className={linkClass}>
+              grievance@onecart360.com
             </a>
           </p>
           <p>
-            <span className="font-medium text-foreground">Run by:</span> [LEGAL NAME AND ADDRESS]
+            <span className="font-medium text-foreground">Run by:</span> Thambi Kirankumar, trading as OneCart360, Bengaluru, Karnataka, India
           </p>
         </div>
         <p className="text-xs">
-          We reply within 2–3 working days, and aim to resolve complaints within 30 days.
+          We acknowledge every complaint within 24 hours and resolve it within 15 days. For general questions, write to support@onecart360.com.
         </p>
       </div>
     ),
