@@ -180,7 +180,7 @@ export function LandingPage() {
       {/* Hero */}
       <section className="relative isolate border-b border-emerald-950/5 bg-[radial-gradient(ellipse_at_82%_42%,rgba(184,225,195,0.42),transparent_43%),linear-gradient(120deg,#fbfdf9_0%,#fff_60%,#fffdf4_100%)]">
         <div aria-hidden="true" className="absolute -right-40 -top-40 -z-10 size-[32rem] rounded-full border border-emerald-900/[0.04]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:gap-12 sm:px-8 sm:py-20 lg:grid-cols-[1.03fr_0.97fr] lg:gap-14 lg:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 [&>*]:min-w-0 sm:gap-12 sm:px-8 sm:py-20 lg:grid-cols-[1.03fr_0.97fr] lg:gap-14 lg:py-24">
           <div className="max-w-2xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm">
               <Sparkles className="size-3.5" /> Made for Indian homes
@@ -209,7 +209,7 @@ export function LandingPage() {
           </div>
 
           {/* Illustrative preview of the app */}
-          <div className="relative mx-auto w-full max-w-[590px] lg:ml-auto" aria-hidden="true">
+          <div className="relative mx-auto w-full min-w-0 max-w-[590px] lg:ml-auto" aria-hidden="true">
             <div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-emerald-100/70 via-white/20 to-amber-100/70 blur-2xl" />
             <div className="relative rounded-[1.75rem] border border-white bg-white/90 p-4 shadow-[0_28px_80px_-30px_rgba(17,70,43,0.28)] sm:p-6">
               <div className="flex items-center justify-between border-b border-border/70 pb-5">
@@ -234,7 +234,7 @@ export function LandingPage() {
                     <p className={`mt-0.5 truncate text-[11px] font-medium ${item.detailCls}`}>{item.detail}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-[#f2f1ec] p-0.5 text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
-                    {(['have', 'low', 'over'] as Status[]).map((st) => <span key={st} className={`rounded-md border px-1.5 py-1 sm:px-2 ${item.status === st ? statusStyle[st] : 'border-transparent'}`}>{st === 'have' ? 'Have' : st === 'low' ? 'Low' : 'Over'}</span>)}
+                    {(['have', 'low', 'over'] as Status[]).map((st) => <span key={st} className={`rounded-md border px-1 py-1 min-[400px]:px-1.5 sm:px-2 ${item.status === st ? statusStyle[st] : 'border-transparent'}`}>{st === 'have' ? 'Have' : st === 'low' ? 'Low' : 'Over'}</span>)}
                   </div>
                 </div>)}
               </div>
