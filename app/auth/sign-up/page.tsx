@@ -100,7 +100,7 @@ export default function Page() {
     else if (strength.score < 2) errors.password = 'Password is too weak'
     if (!confirmPassword) errors.confirmPassword = 'Please confirm your password'
     else if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match'
-    if (!agreedToTerms) errors.terms = 'You must agree to the Terms & Conditions'
+    if (!agreedToTerms) errors.terms = 'Please confirm you are 18 or older and agree to the Terms & Conditions'
     return errors
   }
 
@@ -461,7 +461,7 @@ export default function Page() {
                       className="mt-0.5 h-4 w-4 rounded border-border accent-primary cursor-pointer"
                     />
                     <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
-                      I agree to the{' '}
+                      I am 18 or older and agree to the{' '}
                       <button
                         type="button"
                         onClick={() => setLegalModal('terms')}
