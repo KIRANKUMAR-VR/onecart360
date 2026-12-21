@@ -151,7 +151,7 @@ export function StoreDashboard() {
         <div className="mx-auto max-w-lg px-4 pb-3 pt-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <Image src="/logo.png" alt="OneCart360" width={38} height={38} className="h-9 w-9 shrink-0" />
+              <Image src="/icon-512.png" alt="OneCart360" width={38} height={38} className="h-9 w-9 shrink-0 rounded-xl" />
               <div className="min-w-0">
                 <p className="text-xs font-medium leading-none text-muted-foreground">My store</p>
                 <h1 className="truncate text-lg font-bold leading-tight">{shop?.name ?? "…"}</h1>

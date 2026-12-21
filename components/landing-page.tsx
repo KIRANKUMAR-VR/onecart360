@@ -161,7 +161,8 @@ export function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-white/90 backdrop-blur-xl">
         <nav aria-label="Main navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="OneCart360 home">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:size-10"><ShoppingCart className="size-5" /></span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon-192.png" alt="" width={40} height={40} className="size-9 shrink-0 rounded-xl sm:size-10" />
             <span className="truncate text-base font-bold tracking-tight sm:text-lg">OneCart<span className="text-primary">360</span></span>
           </Link>
           <div className="hidden items-center gap-8 md:flex">
@@ -360,7 +361,11 @@ export function LandingPage() {
 
       <footer className="border-t border-border/70 py-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 text-sm text-muted-foreground sm:px-8 md:flex-row md:items-center md:justify-between">
-          <Link href="/" className="font-semibold text-foreground">OneCart<span className="text-primary">360</span></Link>
+          <Link href="/" className="flex items-center gap-2 font-semibold text-foreground">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon-192.png" alt="" width={28} height={28} className="size-7 rounded-lg" />
+            <span>OneCart<span className="text-primary">360</span></span>
+          </Link>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/privacy-policy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
             <Link href="/terms-and-conditions" className="transition-colors hover:text-foreground">Terms &amp; Conditions</Link>

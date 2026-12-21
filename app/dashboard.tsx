@@ -272,11 +272,11 @@ export default function Dashboard() {
                 <HomeAvatar name={currentHome.name} photoPath={currentHome.photoPath} className="h-10 w-10" />
               ) : (
                 <Image
-                  src="/logo.png"
+                  src="/icon-512.png"
                   alt="OneCart360"
                   width={38}
                   height={38}
-                  className="h-9 w-9 shrink-0"
+                  className="h-9 w-9 shrink-0 rounded-xl"
                 />
               )}
               <div className="min-w-0">
@@ -595,7 +595,7 @@ function RestoreAccount({ deletedAt }: { deletedAt: string }) {
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="max-w-sm w-full text-center flex flex-col items-center gap-4">
-        <Image src="/logo.png" alt="OneCart360" width={64} height={64} className="h-16 w-16" />
+        <Image src="/icon-512.png" alt="OneCart360" width={64} height={64} className="h-16 w-16 rounded-xl" />
         <h1 className="text-2xl font-bold">Welcome back</h1>
         <p className="text-sm text-muted-foreground">
           You deleted your account. It will be removed for good on {removeOn}. Restore it to keep using OneCart360.
@@ -614,7 +614,7 @@ function NoHomeYet() {
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="max-w-sm w-full text-center flex flex-col items-center gap-4">
-        <Image src="/logo.png" alt="OneCart360" width={64} height={64} className="h-16 w-16" />
+        <Image src="/icon-512.png" alt="OneCart360" width={64} height={64} className="h-16 w-16 rounded-xl" />
         <h1 className="text-2xl font-bold">Set up your home</h1>
         <p className="text-sm text-muted-foreground">
           Create a home to start tracking what you have. You can invite your family once it is set up.

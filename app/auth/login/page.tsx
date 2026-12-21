@@ -129,7 +129,7 @@ export default function Page() {
             href="/"
             className="flex flex-col items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
           >
-            <Image src="/logo.png" alt="OneCart360" width={56} height={56} className="h-14 w-14" />
+            <Image src="/icon-512.png" alt="OneCart360" width={56} height={56} className="h-14 w-14 rounded-xl" />
             <h1 className="text-2xl font-bold text-foreground">OneCart360</h1>
             <p className="text-xs text-muted-foreground">Track. Manage. Never Run Out.</p>
           </Link>

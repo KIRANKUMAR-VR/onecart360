@@ -63,7 +63,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="max-w-sm w-full text-center flex flex-col items-center gap-4">
-        <Image src="/logo.png" alt="OneCart360" width={64} height={64} className="h-16 w-16" />
+        <Image src="/icon-512.png" alt="OneCart360" width={64} height={64} className="h-16 w-16 rounded-xl" />
 
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading...</p>
