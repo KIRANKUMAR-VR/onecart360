@@ -85,6 +85,63 @@ const comingSoon = [
   { icon: Truck, title: 'Order from delivery apps', copy: 'Send your cart straight to the delivery app you already use.' },
 ]
 
+const faqs = [
+  {
+    q: 'Do I need to download an app?',
+    a: 'No. OneCart360 works in your phone’s browser. You can add it to your home screen so it opens like an app, with no app store download, and it keeps working when the signal drops.',
+  },
+  {
+    q: 'Who can see my home’s list?',
+    a: 'Only the family members you invite to your home. Each member gets their own invite link, and you choose who is allowed to place orders with stores.',
+  },
+  {
+    q: 'How does the cart fill itself?',
+    a: 'Tap Low when something is running low, or Over when it is finished. The item goes into the shared cart with the amount you usually buy, and daily or weekly regulars are added on your schedule.',
+  },
+  {
+    q: 'Can I order from my local kirana store?',
+    a: 'Yes, if the store is on OneCart360. Send your cart to up to 3 approved stores near you. They reply with prices, you choose one, and they deliver. You pay the store directly by cash or UPI. If your kirana is not listed yet, you can invite them.',
+  },
+  {
+    q: 'What happens to the photo of my bill?',
+    a: 'It is read once to fill in what you bought, and then it is not kept. You check the items before anything is saved.',
+  },
+  {
+    q: 'Which items can I keep track of?',
+    a: 'Nearly 1,000 everyday items come ready with photos, from dals, atta and masalas to cleaning supplies, stationery and batteries. You can add anything else with your own name, category and photos.',
+  },
+]
+
+const SITE = 'https://www.onecart360.com'
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE}/#organization`,
+      name: 'OneCart360',
+      url: SITE,
+      logo: `${SITE}/icon-512.png`,
+      email: 'support@onecart360.com',
+    },
+    {
+      '@type': 'WebApplication',
+      name: 'OneCart360',
+      url: SITE,
+      applicationCategory: 'LifestyleApplication',
+      operatingSystem: 'Any (web browser)',
+      inLanguage: 'en-IN',
+      description:
+        'A shared grocery and home stock list for Indian families. Tap Have, Low or Over, let the cart fill itself, scan shopping bills and order from kirana stores nearby.',
+      publisher: { '@id': `${SITE}/#organization` },
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faqs.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+    },
+  ],
+}
+
 type Status = 'have' | 'low' | 'over'
 const stockRows: { photo: string; name: string; detail: string; detailCls: string; status: Status }[] = [
   { photo: '/products/photo/a66500dd-88e9-47fa-adb7-4d1728c16701.webp', name: 'Toor Dal', detail: 'In cart · 1 kg', detailCls: 'text-primary', status: 'low' },
@@ -100,6 +157,7 @@ const statusStyle: Record<Status, string> = {
 export function LandingPage() {
   return (
     <main className="min-h-screen overflow-hidden bg-white text-foreground">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <header className="sticky top-0 z-40 border-b border-border/70 bg-white/90 backdrop-blur-xl">
         <nav aria-label="Main navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="OneCart360 home">
@@ -110,6 +168,7 @@ export function LandingPage() {
             <a href="#features" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Features</a>
             <a href="#how-it-works" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
             <a href="#coming-soon" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Coming soon</a>
+            <a href="#faq" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">FAQ</a>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link href="/auth/login"><Button variant="outline" size="sm" className="h-9 px-3 font-semibold sm:border-transparent sm:bg-transparent sm:shadow-none">Sign in</Button></Link>
@@ -130,7 +189,7 @@ export function LandingPage() {
               Never run out of <span className="text-primary">home essentials</span> again.
             </h1>
             <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
-              OneCart360 is a shared list of everything at home — groceries, household items, gadgets and more — for your whole family. Everyone sees what is at home, what is running low and what needs to be bought.
+              OneCart360 is a shared grocery and home stock list for your whole family — groceries, household items, gadgets and more. Everyone sees what is at home, what is running low and what needs to be bought, and the cart fills itself.
             </p>
             <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground/90">
               No more calling home from the shop, buying the same thing twice or finding the dal tin empty.
@@ -258,8 +317,27 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* Questions */}
+      <section id="faq" className="scroll-mt-24 border-t border-border/50 bg-[#fafbf8] py-14 sm:py-24">
+        <div className="mx-auto max-w-3xl px-4 sm:px-8">
+          <div className="mb-10 text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Questions</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Questions families ask</h2>
+          </div>
+          <div className="flex flex-col gap-3">
+            {faqs.map(({ q, a }) => <details key={q} className="group rounded-2xl border border-border/70 bg-white p-5 open:shadow-sm">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+                <h3 className="text-base">{q}</h3>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+              </summary>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{a}</p>
+            </details>)}
+          </div>
+        </div>
+      </section>
+
       {/* For shop owners */}
-      <section className="px-4 pb-6 sm:px-8">
+      <section className="px-4 pb-6 pt-10 sm:px-8 sm:pt-14">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 rounded-2xl border border-border/70 bg-[#fafbf8] px-5 py-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Store className="size-5" /></span>
