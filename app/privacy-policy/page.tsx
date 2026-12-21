@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     'Learn how OneCart360 collects, uses, and protects your personal information. Our privacy policy explains your rights and how we handle your data.',
 }
 
-const LAST_UPDATED = 'December 3, 2026'
+const LAST_UPDATED = 'December 21, 2026'
 
 const sections = [
   {
@@ -29,12 +29,21 @@ const sections = [
           <ul className="list-disc list-inside space-y-1 text-muted-foreground">
             <li>Your home&apos;s name, and its address, pincode and photo if you add them (the photo is visible only to that home&apos;s members)</li>
             <li>Family members you add: their names, and their mobile number or email if you enter them</li>
-            <li>Items, stock levels, expiry dates, shopping cart and purchases recorded in the app</li>
+            <li>Items, stock levels (Have, Low or Over), expiry dates, shopping cart and purchases recorded in the app</li>
+            <li>Photos you add to items: visible only to that home&apos;s members</li>
+            <li>Brands you choose for items, and the shop you pick for each</li>
             <li>Bill photos you scan: read by an AI service (through Vercel AI Gateway) to list what you bought, then discarded. We keep only the items you save and the bill wording you matched to your items</li>
             <li>Store orders you send: the items, the stores you chose, their replies and your decision</li>
             <li>If you run a store: shop name, owner name, phone, address, map location, delivery distance, opening hours and UPI ID</li>
             <li>Shops you suggest to us: the name, phone and area you enter</li>
             <li>If you turn on order alerts: a notification address for that phone or browser</li>
+            <li>
+              Item names your home shares with us, only if your home says yes when asked: names of items
+              you add that are not OneCart360 products. We keep only the name and how many homes added it,
+              never which home. You can turn this off any time in Home settings
+            </li>
+            <li>When you sign in and the days you open the app, to count how many people use OneCart360</li>
+            <li>A security check on the sign-in, sign-up and password reset pages, to stop automated sign-ins</li>
             <li>App usage patterns and feature interactions</li>
             <li>Device and browser information</li>
           </ul>
@@ -55,6 +64,9 @@ const sections = [
           <li>Send account emails, such as sign-up confirmation and password reset, and the invite email when a family member adds you to their home</li>
           <li>Send phone alerts about store orders, only if you turn them on (no marketing messages)</li>
           <li>Show approved stores near your home, using your home&apos;s map location or pincode</li>
+          <li>Remind a store to confirm a payment you marked as paid</li>
+          <li>Improve the OneCart360 product list from item names that homes chose to share</li>
+          <li>Keep sign-ins safe from automated attacks</li>
           <li>Enhance and personalise your user experience</li>
           <li>Analyse usage trends to improve app functionality</li>
         </ul>
@@ -77,7 +89,7 @@ const sections = [
           </li>
           <li>With families, if you run an approved store: your shop&apos;s name, phone, address, opening hours and UPI ID</li>
           <li>With the OneCart360 team, to approve stores and to contact shops you suggest</li>
-          <li>With trusted service providers (e.g. cloud hosting, analytics platforms, and the phone or browser maker&apos;s notification service for alerts)</li>
+          <li>With trusted service providers (e.g. cloud hosting, analytics platforms, the AI service that reads bills and checks shared item names, the sign-in security check, and the phone or browser maker&apos;s notification service for alerts)</li>
           <li>If required by applicable law or legal process</li>
           <li>To protect the rights, safety, or property of OneCart360 or its users</li>
         </ul>
@@ -129,7 +141,12 @@ const sections = [
           </li>
           <li>
             <span className="text-foreground font-medium">Vercel</span> — application hosting and
-            deployment
+            deployment, and Vercel AI Gateway, which passes bill photos and shared item names to an AI
+            model to read them
+          </li>
+          <li>
+            <span className="text-foreground font-medium">Cloudflare Turnstile</span> — the security
+            check on the sign-in, sign-up and password reset pages
           </li>
         </ul>
         <p>
@@ -169,7 +186,9 @@ const sections = [
     title: '8. Account Deletion',
     content: (
       <p className="text-muted-foreground">
-        You may request deletion of your account at any time by emailing{' '}
+        You can delete your account yourself in the app, under Profile. It is kept for 30 days in case
+        you change your mind (log in again to restore it), and then removed for good. You can also ask
+        us to delete it by emailing{' '}
         <a
           href="mailto:support@onecart360.com"
           className="text-primary underline underline-offset-2 hover:opacity-80"
@@ -187,8 +206,9 @@ const sections = [
     content: (
       <p className="text-muted-foreground">
         We retain your personal data for as long as your account remains active or as needed to
-        provide our services. If you delete your account, we will remove your data within 30 days,
-        except where retention is required by law.
+        provide our services. Your home&apos;s activity log is kept for up to 18 months. If you delete
+        your account, we will remove your data within 30 days, except where retention is required by
+        law.
       </p>
     ),
   },
