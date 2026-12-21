@@ -16,8 +16,35 @@ export const OFFLINE_MESSAGE = "You're offline. Connect to the internet and try 
 
 /** Text to show for an error: a plain offline message instead of the browser's
  * raw "TypeError: Load failed" / "Failed to fetch". */
+/**
+ * The sign-in "lock" was taken over by another request. supabase-js guards the
+ * sign-in with a browser lock; when one holder takes too long (a background tab,
+ * a slow token refresh) the next request takes the lock over and the waiting one
+ * fails. Nothing is lost: trying again works.
+ */
+export function isLockError(err: unknown): boolean {
+  const e = err as { name?: unknown; message?: unknown } | null
+  const text = `${e?.name ?? ""} ${e?.message ?? ""}`
+  return /Lock was stolen|NavigatorLockAcquireTimeout|lock.*(released|acquire)/i.test(text)
+}
+
+export const LOCK_MESSAGE = "That took a moment too long. Please try again."
+
+/** Runs fn again (up to `tries` times, a moment apart) while it fails only because of the sign-in lock. */
+export async function retryOnLock<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn()
+    } catch (err) {
+      if (i >= tries || !isLockError(err)) throw err
+      await new Promise((r) => setTimeout(r, 400 * i))
+    }
+  }
+}
+
 export function friendlyError(err: unknown, fallback: string): string {
   if (isNetworkError(err)) return OFFLINE_MESSAGE
+  if (isLockError(err)) return LOCK_MESSAGE
   const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : ""
   return msg || fallback
 }

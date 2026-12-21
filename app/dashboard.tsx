@@ -80,16 +80,19 @@ function DashboardItemCard({
           : null
     return (
       <div className="relative flex flex-col rounded-2xl border border-border/50 bg-card p-2 shadow-sm">
-        <BrandTag itemId={item.id} itemName={item.name} onOpen={() => onBrand(item)} compact className="absolute right-3 top-3 z-[1] bg-card/95 shadow-sm" />
+        <BrandTag itemId={item.id} itemName={item.name} onOpen={() => onBrand(item)} iconOnly className="absolute right-3 top-3 z-[1] h-8 w-8 bg-card/95 shadow-sm" />
         <button className="relative text-left" onClick={() => onOpen(item)} aria-label={`Open ${item.name}`}>
           <ItemThumb productId={item.productId} name={item.name} category={item.category} className="aspect-square h-auto w-full rounded-xl" />
           {badge && (
-            <span className={cn("absolute left-1.5 top-1.5 max-w-[85%] truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold", badge.cls)}>
+            <span className={cn("absolute left-1.5 top-1.5 max-w-[calc(100%-2.75rem)] truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold", badge.cls)}>
               {badge.text}
             </span>
           )}
           <span className="mt-1.5 line-clamp-2 block text-[13px] font-semibold leading-tight">{item.name}</span>
-          <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.category}</span>
+          {/* Like the list view: the first brand choice, or the category when there is none. */}
+          <span className={cn("mt-0.5 block truncate text-[11px]", firstBrand ? "font-medium text-primary" : "text-muted-foreground")}>
+            {firstBrand ?? item.category}
+          </span>
         </button>
         <StatusPicker
           value={status}
