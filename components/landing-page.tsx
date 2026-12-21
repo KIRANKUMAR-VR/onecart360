@@ -165,7 +165,7 @@ export function LandingPage() {
               <div className="grid grid-cols-3 gap-2.5 py-5 sm:gap-3">
                 {[['42', 'Items at home'], ['2', 'Needs buying'], ['4', 'Family members']].map(([value, label]) => <div key={label} className="rounded-xl bg-[#f7f9f6] p-3 sm:p-4"><p className="text-xl font-semibold tracking-tight sm:text-2xl">{value}</p><p className="mt-1 text-[10px] text-muted-foreground sm:text-xs">{label}</p></div>)}
               </div>
-              <div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold">Needs buying</p><span className="text-xs font-medium text-primary">View all</span></div>
+              <div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold">Your list</p><span className="text-xs font-medium text-primary">View all</span></div>
               <div className="flex flex-col gap-2.5">
                 {stockRows.map((item) => <div key={item.name} className="flex items-center gap-3 rounded-xl border border-border/60 bg-white p-2.5 sm:p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
