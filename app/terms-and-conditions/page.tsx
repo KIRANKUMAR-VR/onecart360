@@ -1,250 +1,331 @@
 import Link from 'next/link'
-import { ArrowLeft, Package, FileText } from 'lucide-react'
+import { ArrowLeft, FileText } from 'lucide-react'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Terms & Conditions – OneCart360',
   description:
-    'Read the Terms & Conditions for OneCart360. These terms govern your use of our home inventory management application.',
+    'The terms for using OneCart360, the shared home stock and shopping list for families, and for stores that take orders through it.',
 }
 
-const EFFECTIVE_DATE = 'May 15, 2026'
+const EFFECTIVE_DATE = 'December 21, 2026'
+
+const linkClass = 'text-primary underline underline-offset-2 hover:opacity-80'
 
 const sections = [
   {
     id: 'acceptance',
-    title: '1. Acceptance of Terms',
-    content: (
-      <p className="text-muted-foreground">
-        By accessing or using OneCart360 ("the Service"), you agree to be bound by these Terms &
-        Conditions ("Terms"). If you do not agree to these Terms, you may not access or use the
-        Service. These Terms constitute a legally binding agreement between you and OneCart360.
-        Your continued use of the Service following any updates to these Terms constitutes
-        acceptance of the revised Terms.
-      </p>
-    ),
-  },
-  {
-    id: 'user-responsibilities',
-    title: '2. User Responsibilities',
-    content: (
-      <div className="space-y-3 text-muted-foreground">
-        <p>As a user of OneCart360, you agree to:</p>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Use the Service only for lawful purposes and in accordance with these Terms</li>
-          <li>Provide accurate, current, and complete information when creating your account</li>
-          <li>Maintain the confidentiality of your account credentials</li>
-          <li>Notify us immediately of any unauthorised use of your account</li>
-          <li>Take responsibility for all activity that occurs under your account</li>
-          <li>Not share your account with or allow access by any third party</li>
-        </ul>
-      </div>
-    ),
-  },
-  {
-    id: 'account-registration',
-    title: '3. Account Registration',
+    title: '1. Agreeing to these terms',
     content: (
       <div className="space-y-3 text-muted-foreground">
         <p>
-          To access certain features of the Service, you must register for an account. When
-          registering, you agree to:
+          OneCart360 (&quot;OneCart360&quot;, &quot;we&quot;, &quot;us&quot;) runs the OneCart360
+          website and app (&quot;the Service&quot;). By creating an account or using the Service,
+          you agree to these Terms &amp; Conditions (&quot;Terms&quot;) and to our{' '}
+          <Link href="/privacy-policy" className={linkClass}>
+            Privacy Policy
+          </Link>
+          . If you do not agree, please do not use the Service.
         </p>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Provide truthful and accurate registration information</li>
-          <li>Keep your registration information up to date</li>
-          <li>Use a strong, unique password and keep it confidential</li>
-          <li>Be at least 13 years of age (or the age of digital consent in your jurisdiction)</li>
-        </ul>
         <p>
-          OneCart360 reserves the right to suspend or terminate accounts that contain inaccurate
-          information or violate these Terms.
+          If you use the Service as a store, section 7 also applies to you.
         </p>
       </div>
     ),
   },
   {
-    id: 'prohibited-activities',
-    title: '4. Prohibited Activities',
+    id: 'what-it-is',
+    title: '2. What OneCart360 is, and is not',
     content: (
       <div className="space-y-3 text-muted-foreground">
-        <p>You must not engage in any of the following prohibited activities:</p>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Attempting to gain unauthorised access to any part of the Service or its systems</li>
-          <li>Uploading or transmitting malicious code, viruses, or harmful content</li>
-          <li>Using the Service to harass, abuse, or harm others</li>
-          <li>Reverse engineering, decompiling, or disassembling any part of the Service</li>
-          <li>Scraping or data-mining the Service without explicit written consent</li>
-          <li>Impersonating any person or entity, or misrepresenting your affiliation</li>
-          <li>Using the Service for any illegal, fraudulent, or unauthorised purpose</li>
-          <li>Interfering with or disrupting the integrity or performance of the Service</li>
-        </ul>
+        <p>
+          OneCart360 helps a family keep one shared list of what they have at home, see what is low,
+          build a shopping cart, and send that cart to stores they choose.
+        </p>
+        <p>
+          <span className="font-medium text-foreground">OneCart360 does not sell any products.</span>{' '}
+          We are not a shop, a delivery service or a payment service. When you order from a store
+          through OneCart360, your order, the price, the payment, the delivery and any return or
+          refund are between you and that store. The store is responsible for the products it
+          supplies, including their quality, safety, weight and expiry dates.
+        </p>
       </div>
     ),
   },
   {
-    id: 'subscription-payments',
-    title: '5. Subscription & Payments',
+    id: 'accounts',
+    title: '3. Your account',
     content: (
       <div className="space-y-3 text-muted-foreground">
-        <p>
-          OneCart360 may offer free and paid subscription tiers. By subscribing to a paid plan,
-          you agree to:
-        </p>
         <ul className="list-disc list-inside space-y-1">
-          <li>Pay all applicable fees as described on the pricing page at the time of purchase</li>
-          <li>Provide valid payment information and keep it current</li>
+          <li>You must be 18 or older to create an account.</li>
+          <li>Give a true name, mobile number and email, and keep them up to date.</li>
+          <li>Keep your password private. You are responsible for what happens in your account.</li>
+          <li>Tell us straight away at support@onecart360.com if you think someone else is using it.</li>
+          <li>Each person should have their own account; please do not share logins.</li>
+        </ul>
+        <p>
+          We may suspend or close an account that breaks these Terms, gives false details or puts
+          other users or stores at risk.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: 'homes',
+    title: '4. Homes and family members',
+    content: (
+      <div className="space-y-3 text-muted-foreground">
+        <ul className="list-disc list-inside space-y-1">
           <li>
-            Authorise us to charge your payment method on a recurring basis (where applicable)
+            The person who creates a home is its owner. The owner can invite members, remove them,
+            and choose who may place orders. Ownership can be handed to another member.
+          </li>
+          <li>
+            Everyone in a home can see and change the home&apos;s items, cart and activity. Only add
+            people you trust.
+          </li>
+          <li>
+            Only invite people who have agreed to join. A child under 18 may only use a home with a
+            parent or guardian who is a member of that home and takes responsibility for their use.
+          </li>
+          <li>
+            A member who is allowed to place orders can send the home&apos;s cart to a store on the
+            home&apos;s behalf.
           </li>
         </ul>
-        <p>
-          Subscription fees are non-refundable except as required by applicable law or as
-          expressly stated in our refund policy. We reserve the right to modify pricing with
-          reasonable advance notice.
-        </p>
       </div>
     ),
   },
   {
-    id: 'intellectual-property',
-    title: '6. Intellectual Property',
+    id: 'orders',
+    title: '5. Ordering from stores',
     content: (
       <div className="space-y-3 text-muted-foreground">
-        <p>
-          The Service and all of its content, features, and functionality — including but not
-          limited to software, text, graphics, logos, and icons — are owned by OneCart360 and
-          are protected by copyright, trademark, and other intellectual property laws.
-        </p>
-        <p>
-          You are granted a limited, non-exclusive, non-transferable licence to access and use
-          the Service for personal, non-commercial purposes. You may not copy, modify, distribute,
-          sell, or lease any part of the Service without our express written permission.
-        </p>
-        <p>
-          Any content you upload or enter into the Service (e.g. inventory data) remains your
-          property. By using the Service, you grant OneCart360 a limited licence to store and
-          process that content solely to provide the Service to you.
-        </p>
-      </div>
-    ),
-  },
-  {
-    id: 'limitation-liability',
-    title: '7. Limitation of Liability',
-    content: (
-      <div className="space-y-3 text-muted-foreground">
-        <p>
-          To the fullest extent permitted by applicable law, OneCart360 and its directors,
-          employees, agents, and affiliates shall not be liable for any indirect, incidental,
-          special, consequential, or punitive damages arising from:
-        </p>
         <ul className="list-disc list-inside space-y-1">
-          <li>Your use of or inability to use the Service</li>
-          <li>Any unauthorised access to or alteration of your data</li>
-          <li>Any errors, inaccuracies, or omissions in Service content</li>
-          <li>Any interruption or cessation of the Service</li>
+          <li>
+            You choose which stores get your cart. A store replies with what it has and its prices.
+            Nothing is ordered until you approve a reply.
+          </li>
+          <li>
+            When you approve, you are placing an order directly with that store. You pay the store,
+            in the way you agree with it.
+          </li>
+          <li>
+            Check the items, amounts and prices before you approve. Problems with an order, its
+            delivery, a refund or a return should be raised with the store first. We can help pass
+            messages on, but we cannot promise an outcome.
+          </li>
+          <li>
+            We check stores before they can join, but we do not guarantee any store, its products
+            or its service.
+          </li>
         </ul>
-        <p>
-          Our total liability to you for any claim arising out of or relating to these Terms or
-          the Service shall not exceed the amount you paid us in the 12 months preceding the
-          claim, or USD $100, whichever is greater.
-        </p>
       </div>
     ),
   },
   {
-    id: 'privacy-reference',
-    title: '8. Privacy Reference',
+    id: 'features',
+    title: '6. Bill scan, product photos and suggestions',
+    content: (
+      <div className="space-y-3 text-muted-foreground">
+        <ul className="list-disc list-inside space-y-1">
+          <li>
+            <span className="font-medium text-foreground">Bill scan</span> uses an AI model to read
+            your bill photo. It can make mistakes, so please check the items it finds before you
+            save them. We do not keep the bill photo.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">OneCart picks, photos and brands</span>{' '}
+            are there to help you pick items quickly. Photos are illustrations, not the exact pack
+            you will get, and brand names belong to their owners.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">Reminders</span> (low stock, regulars,
+            expiry and payment reminders) are a help, not a guarantee. Please do not rely on them
+            for anything important, such as medicines.
+          </li>
+          <li>
+            If you agree to help OneCart grow, the names of items your home adds may be used,
+            without saying which home added them, to improve OneCart picks. See the Privacy Policy
+            for details.
+          </li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: 'stores',
+    title: '7. If you use OneCart360 as a store',
+    content: (
+      <div className="space-y-3 text-muted-foreground">
+        <ul className="list-disc list-inside space-y-1">
+          <li>
+            Store accounts need our approval before they go live. The details you give us about
+            your store must be true and up to date.
+          </li>
+          <li>
+            You are the seller. You are responsible for your prices, stock, products, bills, taxes,
+            licences (such as food safety registration), delivery and refunds.
+          </li>
+          <li>
+            Only quote what you can supply, at the price you quote. Use the family&apos;s details
+            only to handle their order, and do not send them marketing they have not asked for.
+          </li>
+          <li>
+            Any fees between a store and OneCart360 are agreed separately with the store.
+          </li>
+          <li>
+            We may pause or remove a store that gets repeated complaints or breaks these Terms.
+          </li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: 'fair-use',
+    title: '8. Things you must not do',
+    content: (
+      <div className="space-y-3 text-muted-foreground">
+        <ul className="list-disc list-inside space-y-1">
+          <li>Break the law, or use the Service to cheat, harass or harm anyone</li>
+          <li>Try to get into accounts, homes or systems that are not yours</li>
+          <li>Upload viruses or harmful code, or overload or disrupt the Service</li>
+          <li>Copy, scrape or resell the Service, OneCart picks or other users&apos; data</li>
+          <li>Pretend to be someone else, or a store you do not run</li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: 'price',
+    title: '9. Price',
     content: (
       <p className="text-muted-foreground">
-        Your use of the Service is also governed by our{' '}
-        <Link
-          href="/privacy-policy"
-          className="text-primary underline underline-offset-2 hover:opacity-80"
-        >
-          Privacy Policy
-        </Link>
-        , which is incorporated into these Terms by reference. Please review our Privacy Policy
-        to understand our practices regarding the collection, use, and disclosure of your personal
-        information.
+        OneCart360 is free for families today. If we ever introduce paid features, we will tell you
+        the price first and you will only pay if you choose to. Stores set their own prices for the
+        products they sell.
       </p>
     ),
   },
   {
-    id: 'termination',
-    title: '9. Termination of Service',
+    id: 'content',
+    title: '10. Your content and ours',
     content: (
       <div className="space-y-3 text-muted-foreground">
         <p>
-          OneCart360 reserves the right to suspend or terminate your account and access to the
-          Service at any time, with or without notice, for any reason, including but not limited
-          to a breach of these Terms.
+          What you add, such as your items, photos, notes and lists, stays yours. You let us store
+          and use it only to run the Service for you and your home, as described in the Privacy
+          Policy.
         </p>
         <p>
-          You may terminate your account at any time by contacting us at{' '}
-          <a
-            href="mailto:support@onecart360.com"
-            className="text-primary underline underline-offset-2 hover:opacity-80"
-          >
-            support@onecart360.com
-          </a>
-          . Upon termination, your right to use the Service will immediately cease.
+          The Service itself, including its design, software, name and logo, belongs to
+          OneCart360. You may use it for your home, but you may not copy or resell it.
         </p>
       </div>
     ),
   },
   {
-    id: 'changes-to-terms',
-    title: '10. Changes to Terms',
+    id: 'availability',
+    title: '11. Availability and changes',
     content: (
       <p className="text-muted-foreground">
-        We reserve the right to modify these Terms at any time. We will notify you of material
-        changes by posting the updated Terms with a revised effective date and, where appropriate,
-        by sending an email notification. Your continued use of the Service after changes take
-        effect constitutes your acceptance of the revised Terms. We encourage you to review these
-        Terms periodically.
+        We work to keep the Service running and your data safe, but it may sometimes be slow,
+        unavailable or have mistakes. We may add, change or remove features. Where a change
+        matters to you, we will let you know in the app or by email.
       </p>
     ),
   },
   {
-    id: 'governing-law',
-    title: '11. Governing Law',
+    id: 'liability',
+    title: '12. Limits of our responsibility',
+    content: (
+      <div className="space-y-3 text-muted-foreground">
+        <p>As far as the law allows:</p>
+        <ul className="list-disc list-inside space-y-1">
+          <li>
+            We are not responsible for products, prices, payments, deliveries or refunds between you
+            and a store.
+          </li>
+          <li>
+            We are not responsible for losses caused by wrong information that you, a member of your
+            home, a store or a bill scan entered.
+          </li>
+          <li>
+            We are not responsible for indirect losses, such as lost profit or lost time.
+          </li>
+          <li>
+            Our total responsibility to you for any claim is limited to the amount you paid
+            OneCart360 in the 12 months before the claim, or ₹1,000, whichever is higher.
+          </li>
+        </ul>
+        <p>Nothing in these Terms takes away rights you have under Indian consumer law.</p>
+      </div>
+    ),
+  },
+  {
+    id: 'closing',
+    title: '13. Closing your account',
+    content: (
+      <div className="space-y-3 text-muted-foreground">
+        <p>
+          You can delete your account at any time from your profile in the app. We keep it for 30
+          days in case you change your mind, and you can restore it by logging in during that time.
+          After 30 days it is deleted, except for records we must keep by law, as set out in the
+          Privacy Policy.
+        </p>
+        <p>
+          Homes only you use are deleted with your account. If you own a home that others use,
+          make someone else the owner first on the Family page. We may close an account that breaks these Terms; where we can, we will tell you
+          why first.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: 'changes',
+    title: '14. Changes to these terms',
     content: (
       <p className="text-muted-foreground">
-        These Terms shall be governed by and construed in accordance with applicable laws, without
-        regard to conflict of law principles. Any disputes arising under or in connection with
-        these Terms shall be subject to the exclusive jurisdiction of the competent courts in the
-        applicable jurisdiction. If any provision of these Terms is found to be unenforceable,
-        the remaining provisions will continue in full force and effect.
+        We may update these Terms. We will show the new date at the top and, for important changes,
+        tell you in the app or by email before they apply. If you keep using the Service after that,
+        you accept the new Terms.
+      </p>
+    ),
+  },
+  {
+    id: 'law',
+    title: '15. Law and disputes',
+    content: (
+      <p className="text-muted-foreground">
+        These Terms are governed by the laws of India. Please contact us first so we can try to
+        sort out any problem. If we cannot, disputes will be heard by the courts in [CITY], India.
+        If any part of these Terms cannot be enforced, the rest still applies.
       </p>
     ),
   },
   {
     id: 'contact',
-    title: '12. Contact Information',
+    title: '16. Contact and grievances',
     content: (
       <div className="text-muted-foreground space-y-2">
-        <p>
-          If you have any questions, concerns, or requests regarding these Terms & Conditions,
-          please contact us:
-        </p>
+        <p>For questions, complaints or grievances about the Service or these Terms, contact:</p>
         <div className="rounded-lg bg-muted/40 border border-border px-4 py-3 space-y-1 text-sm">
           <p>
+            <span className="font-medium text-foreground">Grievance officer:</span> [NAME]
+          </p>
+          <p>
             <span className="font-medium text-foreground">Email:</span>{' '}
-            <a
-              href="mailto:support@onecart360.com"
-              className="text-primary underline underline-offset-2 hover:opacity-80"
-            >
+            <a href="mailto:support@onecart360.com" className={linkClass}>
               support@onecart360.com
             </a>
           </p>
           <p>
-            <span className="font-medium text-foreground">Product:</span> OneCart360
+            <span className="font-medium text-foreground">Run by:</span> [LEGAL NAME AND ADDRESS]
           </p>
         </div>
         <p className="text-xs">
-          We aim to respond to all enquiries within 2–3 business days.
+          We reply within 2–3 working days, and aim to resolve complaints within 30 days.
         </p>
       </div>
     ),
@@ -266,9 +347,7 @@ export default function TermsAndConditionsPage() {
             Back to Home
           </Link>
           <Link href="/" className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-primary flex items-center justify-center">
-              <Package className="h-4 w-4 text-primary-foreground" />
-            </div>
+            <img src="/icon-192.png" alt="" className="h-7 w-7 rounded-lg" />
             <span className="font-bold text-foreground text-sm">OneCart360</span>
           </Link>
         </div>
@@ -294,10 +373,10 @@ export default function TermsAndConditionsPage() {
           </div>
           <div className="rounded-xl border border-border bg-muted/40 px-5 py-4">
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Please read these Terms &amp; Conditions carefully before using{' '}
-              <span className="font-medium text-foreground">OneCart360</span>. These Terms govern
-              your access to and use of our home inventory management application and constitute a
-              binding legal agreement between you and OneCart360.
+              These are the rules for using{' '}
+              <span className="font-medium text-foreground">OneCart360</span>, written in plain
+              language. In short: OneCart360 helps your family keep one shared list and send your
+              cart to stores; the store you order from is the seller.
             </p>
           </div>
         </div>
