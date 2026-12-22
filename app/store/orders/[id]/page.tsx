@@ -24,6 +24,7 @@ interface Draft {
   available: boolean | null
   quantity: string
   price: string
+  altBrand: string
 }
 
 interface Delivery {
@@ -51,6 +52,7 @@ function toDraft(l: OrderLine): Draft {
     available: l.available,
     quantity: formatQuantity(Number(l.offer_qty ?? l.quantity)),
     price: l.price == null ? "" : String(Number(l.price)),
+    altBrand: l.alt_brand ?? "",
   }
 }
 
@@ -126,7 +128,7 @@ export default function StoreOrderPage() {
         const qty = Number(d.quantity)
         if (d.price === "" || !(price >= 0)) return setError(`Enter the price for ${l.name}.`)
         if (!(qty > 0)) return setError(`Enter the quantity for ${l.name}.`)
-        payload.push({ line_id: l.id, available: true, quantity: qty, price })
+        payload.push({ line_id: l.id, available: true, quantity: qty, price, alt_brand: d.altBrand.trim() || null })
       } else {
         payload.push({ line_id: l.id, available: false })
       }
@@ -320,7 +322,15 @@ export default function StoreOrderPage() {
                       <ItemThumb name={l.name} className="h-9 w-9" />
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{l.name}</p>
+                        {l.brand ? (
+                          <p className="text-xs font-medium text-primary">Brand: {l.brand}</p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">Any brand</p>
+                        )}
                         <p className="text-xs text-muted-foreground">Wants {formatQuantity(Number(l.quantity))} {l.unit}</p>
+                        {!canEdit && l.available && l.alt_brand && (
+                          <p className="text-xs text-amber-700">You offered {l.alt_brand}</p>
+                        )}
                       </div>
                       {canEdit ? (
                         <div className="flex shrink-0 gap-1">
@@ -350,6 +360,12 @@ export default function StoreOrderPage() {
                         <div>
                           <Label className="text-xs" htmlFor={`p-${l.id}`}>Price for this line (₹)</Label>
                           <Input id={`p-${l.id}`} inputMode="decimal" value={d.price} onChange={(e) => setDraft(l.id, { price: e.target.value })} placeholder="0" className="mt-1 h-9" />
+                        </div>
+                        <div className="col-span-2">
+                          <Label className="text-xs" htmlFor={`b-${l.id}`}>
+                            {l.brand ? `Don't have ${l.brand}? Brand you'll send instead (optional)` : "Brand you'll send (optional)"}
+                          </Label>
+                          <Input id={`b-${l.id}`} maxLength={80} value={d.altBrand} onChange={(e) => setDraft(l.id, { altBrand: e.target.value })} placeholder={l.brand ? `Leave empty if it's ${l.brand}` : "e.g. Aashirvaad"} className="mt-1 h-9" />
                         </div>
                       </div>
                     )}
