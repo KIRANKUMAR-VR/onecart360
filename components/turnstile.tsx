@@ -66,6 +66,7 @@ export function useCaptcha() {
         widgetId.current = api.render(holder.current, {
           sitekey: SITE_KEY,
           appearance: "interaction-only",
+          theme: "light",
           callback: (t: string) => {
             setToken(t)
             setFailed(false)
