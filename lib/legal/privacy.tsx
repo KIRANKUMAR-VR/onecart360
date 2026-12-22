@@ -1,4 +1,4 @@
-export const PRIVACY_DATE = 'December 21, 2026'
+export const PRIVACY_DATE = 'December 22, 2026'
 
 export const PRIVACY_SECTIONS = [
   {
@@ -166,7 +166,8 @@ export const PRIVACY_SECTIONS = [
           >
             support@onecart360.com
           </a>
-          .
+          . If you are not satisfied with our answer, you can write to our grievance officer (see
+          section 12).
         </p>
       </div>
     ),
@@ -207,9 +208,11 @@ export const PRIVACY_SECTIONS = [
     title: "10. Children's Privacy",
     content: (
       <p className="text-muted-foreground">
-        OneCart360 is not intended for children under the age of 13. We do not knowingly collect
-        personal information from children. If you believe a child has provided us with their
-        information, please contact us and we will delete it promptly.
+        You must be 18 or older to create a OneCart360 account. A child under 18 may only use a
+        home with a parent or guardian who is a member of that home and takes responsibility for
+        their use, as set out in our Terms &amp; Conditions. We do not knowingly create accounts for
+        children. If you believe a child has created an account or given us their information,
+        please contact us and we will delete it promptly.
       </p>
     ),
   },
@@ -233,13 +236,24 @@ export const PRIVACY_SECTIONS = [
         <p>If you have questions or concerns about this Privacy Policy, please reach out:</p>
         <p>
           Email:{' '}
-          <a
-            href="mailto:support@onecart360.com"
-            className="text-primary underline underline-offset-2 hover:opacity-80"
-          >
+          <a href="mailto:support@onecart360.com" className="text-primary underline underline-offset-2 hover:opacity-80">
             support@onecart360.com
           </a>
         </p>
+        <p className="pt-2">For complaints or grievances about how we handle your personal data, contact our grievance officer:</p>
+        <p>
+          <span className="font-medium text-foreground">Grievance officer:</span> Thambi Kirankumar
+        </p>
+        <p>
+          <span className="font-medium text-foreground">Email:</span>{' '}
+          <a href="mailto:grievance@onecart360.com" className="text-primary underline underline-offset-2 hover:opacity-80">
+            grievance@onecart360.com
+          </a>
+        </p>
+        <p>
+          <span className="font-medium text-foreground">Run by:</span> Thambi Kirankumar, trading as OneCart360, Bengaluru, Karnataka, India
+        </p>
+        <p>We acknowledge every complaint within 24 hours and resolve it within 15 days.</p>
       </div>
     ),
   },
