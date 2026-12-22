@@ -10,14 +10,59 @@ import { messageOf } from "@/lib/orders"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-// The browser's own QR reader (Chrome on Android). Where it's missing (iPhone), the shop
-// uses the phone's camera app, which opens this page from the QR link, or types the code.
+// The browser's own QR reader (Chrome on Android). Where it's missing (every iPhone browser),
+// a small QR reader (jsQR, pinned version) is loaded from jsDelivr when the camera starts.
 type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> }
 type DetectorCtor = new (opts: { formats: string[] }) => Detector
+type JsQr = (data: Uint8ClampedArray, w: number, h: number, o?: { inversionAttempts: string }) => { data: string } | null
 const BarcodeDetectorCtor = (): DetectorCtor | null =>
   typeof window !== "undefined" && "BarcodeDetector" in window
     ? ((window as unknown as { BarcodeDetector: DetectorCtor }).BarcodeDetector)
     : null
+
+const JSQR_URL = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"
+let jsQrLoading: Promise<JsQr> | null = null
+function loadJsQr(): Promise<JsQr> {
+  const w = window as unknown as { jsQR?: JsQr }
+  if (w.jsQR) return Promise.resolve(w.jsQR)
+  jsQrLoading ??= new Promise<JsQr>((resolve, reject) => {
+    const el = document.createElement("script")
+    el.src = JSQR_URL
+    el.async = true
+    el.crossOrigin = "anonymous"
+    el.onload = () => (w.jsQR ? resolve(w.jsQR) : reject(new Error("QR reader missing")))
+    el.onerror = () => {
+      jsQrLoading = null
+      reject(new Error("QR reader did not load"))
+    }
+    document.head.appendChild(el)
+  })
+  return jsQrLoading
+}
+
+/** A reader for the video: the browser's own where it has one, else jsQR on a canvas. */
+async function makeReader(): Promise<(video: HTMLVideoElement) => Promise<string | null>> {
+  const Ctor = BarcodeDetectorCtor()
+  if (Ctor) {
+    const detector = new Ctor({ formats: ["qr_code"] })
+    return async (video) => {
+      const found = await detector.detect(video)
+      return found.length > 0 ? found[0].rawValue : null
+    }
+  }
+  const jsQR = await loadJsQr()
+  const canvas = document.createElement("canvas")
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })
+  return async (video) => {
+    if (!ctx || video.videoWidth === 0) return null
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight))
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data ?? null
+  }
+}
 
 /** The code inside a scanned QR: the c= value of a OneCart link, or the text itself. */
 function codeFrom(raw: string): string {
@@ -83,14 +128,19 @@ function ScanInner() {
   useEffect(() => stopCamera, [])
 
   const startCamera = async () => {
-    const Ctor = BarcodeDetectorCtor()
-    if (!Ctor) return
     setError(null)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
       streamRef.current = stream
       setScanning(true)
-      const detector = new Ctor({ formats: ["qr_code"] })
+      let read: (video: HTMLVideoElement) => Promise<string | null>
+      try {
+        read = await makeReader()
+      } catch {
+        stopCamera()
+        setError("The QR reader did not load. Use your phone's camera app, or type the 6-digit code.")
+        return
+      }
       requestAnimationFrame(async function look() {
         const video = videoRef.current
         if (!streamRef.current) return
@@ -103,10 +153,10 @@ function ScanInner() {
           await video.play().catch(() => {})
         }
         try {
-          const found = await detector.detect(video)
-          if (found.length > 0) {
+          const found = await read(video)
+          if (found) {
             stopCamera()
-            void open(found[0].rawValue)
+            void open(found)
             return
           }
         } catch {
@@ -162,8 +212,6 @@ function ScanInner() {
     )
   }
 
-  const canUseCamera = BarcodeDetectorCtor() !== null
-
   return (
     <div className="space-y-5">
       <div>
@@ -180,23 +228,20 @@ function ScanInner() {
       )}
       {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
-      {canUseCamera ? (
-        scanning ? (
-          <div className="space-y-2">
-            <video ref={videoRef} playsInline muted className="aspect-square w-full rounded-xl bg-black object-cover" />
-            <Button variant="outline" className="w-full" onClick={stopCamera}>Stop camera</Button>
-          </div>
-        ) : (
-          <Button className="h-14 w-full text-base font-semibold" onClick={() => void startCamera()} disabled={busy}>
-            <Camera className="mr-2 h-5 w-5" /> Scan QR code
-          </Button>
-        )
+      {scanning ? (
+        <div className="space-y-2">
+          <video ref={videoRef} playsInline muted autoPlay className="aspect-square w-full rounded-xl bg-black object-cover" />
+          <Button variant="outline" className="w-full" onClick={stopCamera}>Stop camera</Button>
+        </div>
       ) : (
-        <p className="flex items-start gap-2 rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">
-          <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          Open your phone&apos;s camera and point it at the customer&apos;s QR code, then tap the link. Or type the code below.
-        </p>
+        <Button className="h-14 w-full text-base font-semibold" onClick={() => void startCamera()} disabled={busy}>
+          <Camera className="mr-2 h-5 w-5" /> Scan QR code
+        </Button>
       )}
+      <p className="flex items-start gap-2 text-xs text-muted-foreground">
+        <QrCode className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+        You can also point your phone&apos;s camera app at the code and tap the link.
+      </p>
 
       <form
         className="space-y-2"
