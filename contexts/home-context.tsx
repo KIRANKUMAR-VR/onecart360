@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { clearOfflineData, isNetworkError, isOffline, lastUser, readCache, rememberUser, writeCache } from "@/lib/offline"
 
@@ -156,12 +156,14 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     setCurrentId(chosen ? chosen.id : null)
   }, [loadSaved])
 
-  // Opening without signal: the login check can take a while to give up, so
-  // show the last signed-in person's saved homes straight away.
+  // On opening, show the last signed-in person's saved homes straight away, online or
+  // not: the login check and first requests can take a while on a weak connection.
+  // The fresh copy replaces it as soon as it arrives.
+  const showingSavedRef = useRef(false)
   useEffect(() => {
-    if (!isOffline()) return
     const uid = lastUser()
     if (uid && loadSaved(uid)) {
+      showingSavedRef.current = true
       setUserId(uid)
       setIsLoading(false)
     }
@@ -192,7 +194,8 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       // Defer database calls: awaiting Supabase inside this callback can deadlock the client.
       setTimeout(() => {
         if (uid) {
-          setIsLoading(true)
+          // Saved homes already on screen: refresh quietly instead of showing a spinner.
+          if (!showingSavedRef.current) setIsLoading(true)
           load(uid).finally(() => setIsLoading(false))
         } else {
           setHomes([])

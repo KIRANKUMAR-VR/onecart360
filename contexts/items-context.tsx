@@ -459,8 +459,12 @@ export function ItemsProvider({ children }: { children: ReactNode }) {
       setIsLoading(false)
       return
     }
+    // First load of this home on this visit: show the saved copy straight away and
+    // refresh it quietly, so a weak connection doesn't leave an empty screen.
+    const showedSaved = loadedHomeRef.current !== homeId && loadSaved()
+    if (showedSaved) setIsLoading(false)
     try {
-      setIsLoading(true)
+      if (!showedSaved) setIsLoading(true)
       setError(null)
       const supabase = createClient()
       // A request can fail only because the sign-in lock was taken over (see isLockError): try again quietly.

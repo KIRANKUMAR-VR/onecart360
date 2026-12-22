@@ -36,14 +36,27 @@ const isStatic = (url) =>
 // Pages and their app-router data are stored per path, without query strings.
 const pageKey = (url, rsc) => new Request(`${url.origin}${url.pathname}${rsc ? "?__oc_rsc=1" : ""}`)
 
+// On a weak or missing connection a page request can hang for a long time before it
+// fails. After this long, show the saved copy (if there is one) and let the request
+// finish in the background to refresh it.
+const SLOW_MS = 3000
+
 async function networkFirst(request, key) {
-  try {
-    const response = await fetch(request)
+  const network = fetch(request).then((response) => {
     if (response.ok && response.type === "basic" && !response.redirected) {
       const copy = response.clone()
       caches.open(PAGE_CACHE).then((c) => c.put(key, copy)).catch(() => {})
     }
     return response
+  })
+  network.catch(() => {})
+  const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS)).then(async () => {
+    const cached = await caches.match(key)
+    if (!cached) return network
+    return cached
+  })
+  try {
+    return await Promise.race([network, slow])
   } catch (err) {
     const cached = await caches.match(key)
     if (cached) return cached
