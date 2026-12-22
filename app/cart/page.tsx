@@ -24,6 +24,7 @@ import {
 import { UNITS, formatQuantity, statusLabel, stepFor, type StockStatus } from "@/lib/catalogue"
 import { cn } from "@/lib/utils"
 import { friendlyError } from "@/lib/offline"
+import { CartQrButton } from "@/components/cart-qr"
 
 const STATUS_TEXT: Record<StockStatus, string> = {
   have: "text-muted-foreground",
@@ -583,6 +584,7 @@ export default function CartPage() {
   const { cart, isLoading, error } = useItems()
   const { currentHome, canPlaceOrders } = useHome()
   const cartShare = useFeature("cart_share")
+  const cartQr = useFeature("cart_qr")
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [buyOpen, setBuyOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -754,6 +756,7 @@ export default function CartPage() {
                 </span>
               </Link>
             )}
+            {canPlaceOrders && cartQr && currentHome && <CartQrButton homeId={currentHome.id} />}
           </>
         )}
 

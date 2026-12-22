@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { readCache, writeCache } from "@/lib/offline"
 
 // App-wide switches an admin turns on or off (Admin › Switches).
-export type FeatureKey = "cart_share" | "store_invite"
+export type FeatureKey = "cart_share" | "store_invite" | "cart_qr"
 
 let memo: Record<string, boolean> | null = null
 let pending: Promise<Record<string, boolean>> | null = null

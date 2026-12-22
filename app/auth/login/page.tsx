@@ -33,6 +33,7 @@ export default function Page() {
   const [deleted, setDeleted] = useState(false)
   const [signUpHref, setSignUpHref] = useState('/auth/sign-up')
   const [isStore, setIsStore] = useState(false)
+  const [isCartScan, setIsCartScan] = useState(false)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     setConfirmed(q.get('confirmed') === '1')
@@ -40,6 +41,7 @@ export default function Page() {
     const n = safeNextPath('')
     if (n) setSignUpHref(`/auth/sign-up?next=${encodeURIComponent(n)}`)
     setIsStore(n === '/store' || n.startsWith('/store/') || n.startsWith('/store?'))
+    setIsCartScan(n.startsWith('/store/scan'))
   }, [])
 
   const validateEmail = (value: string) =>
@@ -144,7 +146,9 @@ export default function Page() {
               )}
               <h2 className="text-xl font-bold text-foreground">{isStore ? 'Store login' : 'Welcome Back'}</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                {isStore ? 'Log in to your store dashboard' : 'Log in to see everything at home with your family'}
+                {isCartScan
+                  ? "A customer is sharing their cart. Log in to your store, or create a free store account, to see it."
+                  : isStore ? 'Log in to your store dashboard' : 'Log in to see everything at home with your family'}
               </p>
             </div>
 

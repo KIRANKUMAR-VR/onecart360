@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ChevronRight, Clock, Inbox, PackageCheck, Settings, Truck, User, Wallet } from "lucide-react"
+import { ChevronRight, Clock, Inbox, PackageCheck, QrCode, Settings, Truck, User, Wallet } from "lucide-react"
 import { useHome } from "@/contexts/home-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -188,6 +188,10 @@ export function StoreDashboard() {
             <Switch checked={shop.accepting_orders} onCheckedChange={toggleOpen} disabled={toggling} aria-label="Open for orders" />
           </Card>
         )}
+
+        <Button asChild className="h-12 text-base font-semibold">
+          <Link href="/store/scan"><QrCode className="mr-2 h-5 w-5" /> Scan a customer's cart</Link>
+        </Button>
 
         <AlertsToggle who="store" />
 
