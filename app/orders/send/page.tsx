@@ -153,7 +153,7 @@ export default function SendToStoresPage() {
                 {lines.length > 8 && <li>and {lines.length - 8} more</li>}
               </ul>
               <p className="text-xs text-muted-foreground">
-                Stores see only these items. Your address and phone go to a store only after you approve its reply. Requests stay open for {openDays} day{openDays === 1 ? "" : "s"}.
+                Stores see only these items and your brand choices. Your address and phone go to a store only after you approve its reply. Requests stay open for {openDays} day{openDays === 1 ? "" : "s"}.
               </p>
             </Card>
 

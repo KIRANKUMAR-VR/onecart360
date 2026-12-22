@@ -14,6 +14,8 @@ export interface OrderLine {
   available: boolean | null
   offer_qty: number | string | null
   price: number | string | null
+  brand: string | null
+  alt_brand: string | null
 }
 
 export interface StoreOrder {
@@ -43,7 +45,7 @@ export interface StoreOrder {
 }
 
 export const ORDER_SELECT =
-  "id, batch_id, home_id, store_id, status, sent_at, expires_at, quoted_at, items_total, delivery_charge, delivery_eta, store_note, accepted_at, closed_at, close_reason, delivery_status, out_for_delivery_at, delivered_at, received_at, paid_at, paid_method, payment_confirmed_at, store_order_lines(id, position, name, quantity, unit, available, offer_qty, price)"
+  "id, batch_id, home_id, store_id, status, sent_at, expires_at, quoted_at, items_total, delivery_charge, delivery_eta, store_note, accepted_at, closed_at, close_reason, delivery_status, out_for_delivery_at, delivered_at, received_at, paid_at, paid_method, payment_confirmed_at, store_order_lines(id, position, name, quantity, unit, available, offer_qty, price, brand, alt_brand)"
 
 /** Still waiting on the store or the family, but past its expiry (admin setting, usually 3 days). */
 export function isExpired(o: Pick<StoreOrder, "status" | "expires_at">): boolean {

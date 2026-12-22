@@ -235,6 +235,14 @@ export default function OrdersPage() {
                               {o.delivery_eta ? ` · by ${o.delivery_eta}` : ""}
                             </p>
                             {o.store_note && <p className="mt-1 rounded-lg bg-muted px-2 py-1 text-xs">“{o.store_note}”</p>}
+                            {(() => {
+                              const swaps = o.store_order_lines.filter((l) => l.available && l.alt_brand && l.brand).length
+                              return swaps > 0 ? (
+                                <p className="mt-1 text-xs font-medium text-amber-700">
+                                  Different brand for {swaps} item{swaps === 1 ? "" : "s"} — see items
+                                </p>
+                              ) : null
+                            })()}
                             <button className="mt-2 flex items-center gap-1 text-xs font-medium text-primary" onClick={() => setOpenId(showLines ? null : o.id)}>
                               {showLines ? "Hide items" : "See item prices"}
                               <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showLines && "rotate-180")} />
@@ -245,7 +253,16 @@ export default function OrdersPage() {
                                   <li key={l.id} className="flex items-center justify-between gap-3 py-1.5">
                                     <span className="flex min-w-0 items-center gap-2">
                                       <ItemThumb name={l.name} className="h-7 w-7 rounded-lg" />
-                                      <span className={cn("min-w-0 truncate", !l.available && "text-muted-foreground line-through")}>{l.name}</span>
+                                      <span className="min-w-0">
+                                        <span className={cn("block truncate", !l.available && "text-muted-foreground line-through")}>{l.name}</span>
+                                        {l.available && l.alt_brand ? (
+                                          <span className="block text-[11px] font-medium text-amber-700">
+                                            {l.brand ? `${l.alt_brand} instead of ${l.brand}` : `Brand: ${l.alt_brand}`}
+                                          </span>
+                                        ) : l.brand ? (
+                                          <span className="block text-[11px] text-muted-foreground">{l.brand}</span>
+                                        ) : null}
+                                      </span>
                                     </span>
                                     <span className="shrink-0 text-right text-xs">
                                       {l.available ? (

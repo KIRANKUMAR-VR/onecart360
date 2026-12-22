@@ -139,7 +139,10 @@ export function OrderAfterApproval({
           {lines.map((l) => (
             <div key={l.id} className="flex items-center gap-2">
               <ItemThumb name={l.name} className="h-7 w-7 rounded-lg" />
-              <span className="min-w-0 flex-1 truncate text-sm">{l.name}</span>
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block truncate">{l.name}</span>
+                {(l.alt_brand || l.brand) && <span className="block truncate text-[11px] text-muted-foreground">{l.alt_brand || l.brand}</span>}
+              </span>
               <Input
                 inputMode="decimal"
                 aria-label={`Quantity of ${l.name}`}
