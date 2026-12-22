@@ -343,7 +343,7 @@ function ResetPasswordInner() {
           >
             <Image src="/icon-512.png" alt="OneCart360" width={56} height={56} className="h-14 w-14 rounded-xl" />
             <h1 className="text-2xl font-bold text-foreground">OneCart360</h1>
-            <p className="text-xs text-muted-foreground">Track. Manage. Never Run Out.</p>
+            <p className="text-xs text-muted-foreground">All Your Essentials. One Place.</p>
           </Link>
 
           {/* VERIFYING */}
